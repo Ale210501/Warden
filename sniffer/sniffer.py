@@ -9,7 +9,7 @@ from datetime import datetime
 import os
 import logging
 from typing import Optional, Dict, Any
-from .packet_logger import PacketLogger, PacketInfo
+from packet_logger import PacketLogger, PacketInfo  # Import diretto invece che relativo
 
 class NetworkSniffer:
     def __init__(self, interface: Optional[str] = None):
@@ -94,11 +94,25 @@ class NetworkSniffer:
             count: Number of packets to capture (0 for infinite)
         """
         try:
+            from scapy.arch.windows import get_windows_if_list
+            
             log_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'traffic_log.csv')
             print(f"Starting packet capture{' on interface ' + self.interface if self.interface else ''}")
             print(f"Filter: {filter if filter else 'None'}")
             print(f"Logging to: {log_file}")
-            print("In attesa di pacchetti... (Premi Ctrl+C per terminare)")
+            
+            # List available interfaces
+            interfaces = get_windows_if_list()
+            print("\nAvailable interfaces:")
+            for iface in interfaces:
+                print(f"- {iface['name']} ({iface['description']})")
+            
+            if self.interface:
+                print(f"\nUsing specified interface: {self.interface}")
+            else:
+                print("\nUsing default interface")
+                
+            print("\nIn attesa di pacchetti... (Premi Ctrl+C per terminare)")
             print("-" * 80)
             
             sniff(
