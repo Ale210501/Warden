@@ -12,6 +12,24 @@ from typing import Optional, Dict, Any
 from packet_logger import PacketLogger, PacketInfo  # Import diretto invece che relativo
 
 class NetworkSniffer:
+    # Common service ports
+    COMMON_PORTS = {
+        21: 'ftp',
+        22: 'ssh',
+        23: 'telnet',
+        25: 'smtp',
+        53: 'dns',
+        80: 'http',
+        110: 'pop3',
+        143: 'imap',
+        443: 'https',
+        445: 'smb',
+        1433: 'mssql',
+        3306: 'mysql',
+        3389: 'rdp',
+        5432: 'postgresql'
+    }
+
     def __init__(self, interface: Optional[str] = None):
         """
         Initialize the network sniffer
@@ -20,6 +38,16 @@ class NetworkSniffer:
         """
         self.interface = interface
         self.logger = PacketLogger()
+        
+    def _guess_service(self, port: int) -> str:
+        """
+        Guess service based on port number
+        Args:
+            port: Port number
+        Returns:
+            Service name or 'unknown'
+        """
+        return self.COMMON_PORTS.get(port, 'unknown')
         
     def packet_callback(self, packet: Packet) -> None:
         """
@@ -35,8 +63,8 @@ class NetworkSniffer:
             self.logger.log_packet(packet_info)
             
             # Print packet info to console
-            print(f"Pacchetto: {packet_info.protocol} da {packet_info.src_ip}:{packet_info.src_port} "
-                  f"a {packet_info.dst_ip}:{packet_info.dst_port}")
+            print(f"Pacchetto: {packet_info.proto} da {packet_info.id_orig_h}:{packet_info.id_orig_p} "
+                  f"a {packet_info.id_resp_h}:{packet_info.id_resp_p} ({packet_info.service})")
 
     def extract_packet_info(self, packet: Packet) -> Optional[Dict[str, Any]]:
         """
@@ -50,38 +78,48 @@ class NetworkSniffer:
         if not packet.haslayer(IP):
             return None
 
+        # Generate unique ID for the connection
+        import uuid
+        uid = str(uuid.uuid4())[:8]  # Using first 8 chars of UUID
+
+        # Get current timestamp
+        ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
+
+        # Base packet info
         packet_info = {
-            'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'src_ip': packet[IP].src,
-            'dst_ip': packet[IP].dst,
-            'protocol': 'Unknown',
-            'length': len(packet),
-            'src_port': 'N/A',
-            'dst_port': 'N/A',
-            'flags': 'N/A'
+            'ts': ts,
+            'uid': uid,
+            'id_orig_h': packet[IP].src,
+            'id_orig_p': 0,  # Will be updated if TCP/UDP
+            'id_resp_h': packet[IP].dst,
+            'id_resp_p': 0,  # Will be updated if TCP/UDP
+            'proto': 'Unknown',
+            'service': 'Unknown',
+            'duration': 0.0,  # Will be updated for TCP connections
+            'orig_bytes': len(packet)
         }
 
         # TCP packet
         if packet.haslayer(TCP):
             packet_info.update({
-                'protocol': 'TCP',
-                'src_port': packet[TCP].sport,
-                'dst_port': packet[TCP].dport,
-                'flags': packet[TCP].flags
+                'proto': 'tcp',
+                'id_orig_p': packet[TCP].sport,
+                'id_resp_p': packet[TCP].dport,
+                'service': self._guess_service(packet[TCP].dport)
             })
         # UDP packet
         elif packet.haslayer(UDP):
             packet_info.update({
-                'protocol': 'UDP',
-                'src_port': packet[UDP].sport,
-                'dst_port': packet[UDP].dport
+                'proto': 'udp',
+                'id_orig_p': packet[UDP].sport,
+                'id_resp_p': packet[UDP].dport,
+                'service': self._guess_service(packet[UDP].dport)
             })
         # ICMP packet
         elif packet.haslayer(ICMP):
             packet_info.update({
-                'protocol': 'ICMP',
-                'type': packet[ICMP].type,
-                'code': packet[ICMP].code
+                'proto': 'icmp',
+                'service': 'icmp'
             })
 
         return packet_info

@@ -14,14 +14,16 @@ from dataclasses import dataclass, asdict
 @dataclass
 class PacketInfo:
     """Data class to store packet information in a structured way"""
-    timestamp: str
-    src_ip: str
-    dst_ip: str
-    protocol: str
-    length: int
-    src_port: str
-    dst_port: str
-    flags: str
+    ts: str           # Timestamp
+    uid: str          # Unique identifier
+    id_orig_h: str    # Originating host IP
+    id_orig_p: int    # Originating host port
+    id_resp_h: str    # Responding host IP
+    id_resp_p: int    # Responding host port
+    proto: str        # Protocol
+    service: str      # Service
+    duration: float   # Connection duration
+    orig_bytes: int   # Bytes sent by originator
 
 class PacketLogger:
     def __init__(self, log_dir: str = None):
@@ -45,19 +47,19 @@ class PacketLogger:
         if not os.path.exists(self.log_dir):
             os.makedirs(self.log_dir)
 
-        # Create CSV file with timestamp
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        self.csv_path = os.path.join(self.log_dir, f'traffic_log_{timestamp}.csv')
+        # Use fixed filename traffic_log.csv
+        self.csv_path = os.path.join(self.log_dir, 'traffic_log.csv')
         
-        # Initialize CSV file with headers
-        with open(self.csv_path, 'w', newline='') as f:
-            writer = csv.writer(f)
-            writer.writerow(['timestamp', 'src_ip', 'dst_ip', 'protocol', 
-                           'length', 'src_port', 'dst_port', 'flags'])
+        # Create file with headers if it doesn't exist
+        if not os.path.exists(self.csv_path):
+            with open(self.csv_path, 'w', newline='') as f:
+                writer = csv.writer(f)
+                writer.writerow(['ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 
+                               'id.resp_p', 'proto', 'service', 'duration', 'orig_bytes'])
 
         # Set up logging for any error messages
         logging.basicConfig(
-            filename=os.path.join(self.log_dir, f'error_log_{timestamp}.txt'),
+            filename=os.path.join(self.log_dir, 'error_log.txt'),
             level=logging.WARNING,
             format='%(asctime)s - %(levelname)s - %(message)s'
         )
@@ -70,17 +72,27 @@ class PacketLogger:
             packet_info: PacketInfo object containing packet details
         """
         try:
+            # Make sure file exists
+            if not os.path.exists(self.csv_path):
+                with open(self.csv_path, 'w', newline='') as f:
+                    writer = csv.writer(f)
+                    writer.writerow(['ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 
+                                   'id.resp_p', 'proto', 'service', 'duration', 'orig_bytes'])
+            
+            # Append the new packet data
             with open(self.csv_path, 'a', newline='') as f:
                 writer = csv.writer(f)
                 writer.writerow([
-                    packet_info.timestamp,
-                    packet_info.src_ip,
-                    packet_info.dst_ip,
-                    packet_info.protocol,
-                    packet_info.length,
-                    packet_info.src_port,
-                    packet_info.dst_port,
-                    packet_info.flags
+                    packet_info.ts,
+                    packet_info.uid,
+                    packet_info.id_orig_h,
+                    packet_info.id_orig_p,
+                    packet_info.id_resp_h,
+                    packet_info.id_resp_p,
+                    packet_info.proto,
+                    packet_info.service,
+                    packet_info.duration,
+                    packet_info.orig_bytes
                 ])
             self.packets_logged += 1
         except Exception as e:
@@ -98,14 +110,16 @@ class PacketLogger:
             PacketInfo object
         """
         return PacketInfo(
-            timestamp=packet_data.get('timestamp', datetime.now().strftime('%Y-%m-%d %H:%M:%S')),
-            src_ip=packet_data.get('src_ip', 'Unknown'),
-            dst_ip=packet_data.get('dst_ip', 'Unknown'),
-            protocol=packet_data.get('protocol', 'Unknown'),
-            length=packet_data.get('length', 0),
-            src_port=packet_data.get('src_port', 'N/A'),
-            dst_port=packet_data.get('dst_port', 'N/A'),
-            flags=packet_data.get('flags', 'N/A')
+            ts=packet_data.get('ts', datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')),
+            uid=packet_data.get('uid', 'None'),
+            id_orig_h=packet_data.get('id_orig_h', 'Unknown'),
+            id_orig_p=packet_data.get('id_orig_p', 0),
+            id_resp_h=packet_data.get('id_resp_h', 'Unknown'),
+            id_resp_p=packet_data.get('id_resp_p', 0),
+            proto=packet_data.get('proto', 'Unknown'),
+            service=packet_data.get('service', 'Unknown'),
+            duration=packet_data.get('duration', 0.0),
+            orig_bytes=packet_data.get('orig_bytes', 0)
         )
 
     def get_statistics(self) -> Dict[str, Any]:
