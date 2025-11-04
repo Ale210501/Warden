@@ -1,0 +1,21 @@
+# Add runtime dependencies here, e.g.:
+# requests==2.31.0
+
+# Dev/test dependencies
+# Essential runtime dependencies for Warden
+# Note: some packages (e.g. pyshark) require system dependencies like tshark to be installed separately.
+
+scapy
+pyshark
+pandas>=1.5
+numpy>=1.24
+scikit-learn>=1.2
+streamlit>=1.20
+flask>=2.2
+joblib>=1.2
+
+# Dev/test tools (optional)
+pytest>=7.0
+
+# Optional: add typing and dev tools
+mypy>=1.9

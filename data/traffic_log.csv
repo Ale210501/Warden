@@ -1,0 +1,2 @@
+timestamp,src,dst,protocol,length
+2025-11-04T00:00:00Z,192.168.1.10,8.8.8.8,TCP,60

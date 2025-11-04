@@ -1,0 +1,12 @@
+# Global settings for Warden (placeholder)
+
+logging:
+  level: INFO
+  file: warden.log
+
+sniffer:
+  interface: any
+  capture_filter: ""
+
+honeypot:
+  enabled: false
