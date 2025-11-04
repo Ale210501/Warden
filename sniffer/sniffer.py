@@ -27,8 +27,12 @@ class NetworkSniffer:
         if not os.path.exists(log_dir):
             os.makedirs(log_dir)
             
+        # Create a unique filename with timestamp
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        log_filename = f'traffic_log_{timestamp}.csv'
+            
         logging.basicConfig(
-            filename=os.path.join(log_dir, 'traffic_log.csv'),
+            filename=os.path.join(log_dir, log_filename),
             level=logging.INFO,
             format='%(message)s'
         )
