@@ -5,11 +5,11 @@ Network traffic monitoring module using Scapy.
 
 from scapy.all import sniff, Packet
 from scapy.layers.inet import IP, TCP, UDP, ICMP
-import logging
-import json
 from datetime import datetime
 import os
+import logging
 from typing import Optional, Dict, Any
+from .packet_logger import PacketLogger, PacketInfo
 
 class NetworkSniffer:
     def __init__(self, interface: Optional[str] = None):
@@ -19,23 +19,7 @@ class NetworkSniffer:
             interface: Network interface to sniff on. If None, will use default interface
         """
         self.interface = interface
-        self.setup_logging()
-        
-    def setup_logging(self):
-        """Configure logging for the sniffer"""
-        log_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data')
-        if not os.path.exists(log_dir):
-            os.makedirs(log_dir)
-            
-        # Create a unique filename with timestamp
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        log_filename = f'traffic_log_{timestamp}.csv'
-            
-        logging.basicConfig(
-            filename=os.path.join(log_dir, log_filename),
-            level=logging.INFO,
-            format='%(message)s'
-        )
+        self.logger = PacketLogger()
         
     def packet_callback(self, packet: Packet) -> None:
         """
@@ -44,16 +28,15 @@ class NetworkSniffer:
             packet: Captured network packet
         """
         print("Pacchetto ricevuto!")  # Debug print
-        packet_info = self.extract_packet_info(packet)
-        if packet_info:
-            # Log the packet information
-            log_entry = f"{packet_info['timestamp']},{packet_info['src_ip']},{packet_info['dst_ip']},"
-            log_entry += f"{packet_info['protocol']},{packet_info['length']},{packet_info['src_port']},"
-            log_entry += f"{packet_info['dst_port']},{packet_info['flags']}"
-            logging.info(log_entry)
+        packet_dict = self.extract_packet_info(packet)
+        if packet_dict:
+            # Create PacketInfo object and log it
+            packet_info = self.logger.create_packet_info(packet_dict)
+            self.logger.log_packet(packet_info)
+            
             # Print packet info to console
-            print(f"Pacchetto: {packet_info['protocol']} da {packet_info['src_ip']}:{packet_info['src_port']} "
-                  f"a {packet_info['dst_ip']}:{packet_info['dst_port']}")
+            print(f"Pacchetto: {packet_info.protocol} da {packet_info.src_ip}:{packet_info.src_port} "
+                  f"a {packet_info.dst_ip}:{packet_info.dst_port}")
 
     def extract_packet_info(self, packet: Packet) -> Optional[Dict[str, Any]]:
         """
@@ -127,8 +110,14 @@ class NetworkSniffer:
             )
         except KeyboardInterrupt:
             print("\nStopping packet capture...")
+            stats = self.logger.get_statistics()
+            print(f"\nStatistiche cattura:")
+            print(f"Pacchetti totali: {stats['total_packets']}")
+            print(f"File di log: {stats['log_file']}")
+            self.logger.close()
         except Exception as e:
             print(f"Error during packet capture: {str(e)}")
+            self.logger.close()
 
 def start(interface: Optional[str] = None, filter: str = "", count: int = 0) -> None:
     """Start packet capture with the given parameters.
