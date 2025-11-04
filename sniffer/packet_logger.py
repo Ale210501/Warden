@@ -24,6 +24,16 @@ class PacketInfo:
     service: str      # Service
     duration: float   # Connection duration
     orig_bytes: int   # Bytes sent by originator
+    resp_bytes: int   # Bytes sent by responder
+    conn_state: str   # Connection state
+    local_orig: bool  # Is originator local
+    local_resp: bool  # Is responder local
+    missed_bytes: int # Missed bytes in capture
+    history: str      # Connection history
+    orig_pkts: int    # Packets sent by originator
+    orig_ip_bytes: int # IP bytes sent by originator
+    resp_pkts: int    # Packets sent by responder
+    resp_ip_bytes: int # IP bytes sent by responder
 
 class PacketLogger:
     def __init__(self, log_dir: str = None):
@@ -55,7 +65,10 @@ class PacketLogger:
             with open(self.csv_path, 'w', newline='') as f:
                 writer = csv.writer(f)
                 writer.writerow(['ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 
-                               'id.resp_p', 'proto', 'service', 'duration', 'orig_bytes'])
+                               'id.resp_p', 'proto', 'service', 'duration', 'orig_bytes',
+                               'resp_bytes', 'conn_state', 'local_orig', 'local_resp',
+                               'missed_bytes', 'history', 'orig_pkts', 'orig_ip_bytes',
+                               'resp_pkts', 'resp_ip_bytes'])
 
         # Set up logging for any error messages
         logging.basicConfig(
@@ -92,7 +105,17 @@ class PacketLogger:
                     packet_info.proto,
                     packet_info.service,
                     packet_info.duration,
-                    packet_info.orig_bytes
+                    packet_info.orig_bytes,
+                    packet_info.resp_bytes,
+                    packet_info.conn_state,
+                    packet_info.local_orig,
+                    packet_info.local_resp,
+                    packet_info.missed_bytes,
+                    packet_info.history,
+                    packet_info.orig_pkts,
+                    packet_info.orig_ip_bytes,
+                    packet_info.resp_pkts,
+                    packet_info.resp_ip_bytes
                 ])
             self.packets_logged += 1
         except Exception as e:
@@ -119,7 +142,17 @@ class PacketLogger:
             proto=packet_data.get('proto', 'Unknown'),
             service=packet_data.get('service', 'Unknown'),
             duration=packet_data.get('duration', 0.0),
-            orig_bytes=packet_data.get('orig_bytes', 0)
+            orig_bytes=packet_data.get('orig_bytes', 0),
+            resp_bytes=packet_data.get('resp_bytes', 0),
+            conn_state=packet_data.get('conn_state', 'Unknown'),
+            local_orig=packet_data.get('local_orig', False),
+            local_resp=packet_data.get('local_resp', False),
+            missed_bytes=packet_data.get('missed_bytes', 0),
+            history=packet_data.get('history', ''),
+            orig_pkts=packet_data.get('orig_pkts', 0),
+            orig_ip_bytes=packet_data.get('orig_ip_bytes', 0),
+            resp_pkts=packet_data.get('resp_pkts', 0),
+            resp_ip_bytes=packet_data.get('resp_ip_bytes', 0)
         )
 
     def get_statistics(self) -> Dict[str, Any]:

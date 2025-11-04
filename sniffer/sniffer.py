@@ -30,6 +30,49 @@ class NetworkSniffer:
         5432: 'postgresql'
     }
 
+    # TCP Connection states
+    TCP_STATES = {
+        'S': 'SYN',
+        'SA': 'SYN-ACK',
+        'A': 'ACK',
+        'F': 'FIN',
+        'R': 'RST',
+        'P': 'PUSH',
+        'FA': 'FIN-ACK'
+    }
+
+    def _is_local_ip(self, ip: str) -> bool:
+        """Check if an IP address is local"""
+        # Consider private IP ranges as local
+        return (ip.startswith('10.') or
+                ip.startswith('172.16.') or
+                ip.startswith('192.168.') or
+                ip.startswith('127.'))
+
+    def _get_tcp_state(self, flags: int) -> str:
+        """Determine TCP connection state from flags"""
+        if flags & 0x02:  # SYN
+            return 'S0' if not (flags & 0x10) else 'S1'  # SYN or SYN-ACK
+        elif flags & 0x01:  # FIN
+            return 'SF'
+        elif flags & 0x04:  # RST
+            return 'REJ'
+        elif flags & 0x08:  # PSH
+            return 'S2'
+        elif flags & 0x10:  # ACK
+            return 'S3'
+        return 'OTH'
+
+    def _get_tcp_history(self, flags: int) -> str:
+        """Create TCP connection history string from flags"""
+        history = []
+        if flags & 0x02: history.append('s')  # SYN
+        if flags & 0x10: history.append('a')  # ACK
+        if flags & 0x08: history.append('p')  # PSH
+        if flags & 0x01: history.append('f')  # FIN
+        if flags & 0x04: history.append('r')  # RST
+        return ''.join(history)
+
     def __init__(self, interface: Optional[str] = None):
         """
         Initialize the network sniffer
@@ -85,27 +128,44 @@ class NetworkSniffer:
         # Get current timestamp
         ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
 
+        # Calculate IP addresses
+        src_ip = packet[IP].src
+        dst_ip = packet[IP].dst
+
         # Base packet info
         packet_info = {
             'ts': ts,
             'uid': uid,
-            'id_orig_h': packet[IP].src,
+            'id_orig_h': src_ip,
             'id_orig_p': 0,  # Will be updated if TCP/UDP
-            'id_resp_h': packet[IP].dst,
+            'id_resp_h': dst_ip,
             'id_resp_p': 0,  # Will be updated if TCP/UDP
             'proto': 'Unknown',
             'service': 'Unknown',
-            'duration': 0.0,  # Will be updated for TCP connections
-            'orig_bytes': len(packet)
+            'duration': 0.0,
+            'orig_bytes': len(packet),
+            'resp_bytes': 0,  # Will be updated based on response
+            'conn_state': 'OTH',  # Default state
+            'local_orig': self._is_local_ip(src_ip),
+            'local_resp': self._is_local_ip(dst_ip),
+            'missed_bytes': 0,
+            'history': '',
+            'orig_pkts': 1,
+            'orig_ip_bytes': len(packet[IP]),
+            'resp_pkts': 0,
+            'resp_ip_bytes': 0
         }
 
         # TCP packet
         if packet.haslayer(TCP):
+            flags = packet[TCP].flags
             packet_info.update({
                 'proto': 'tcp',
                 'id_orig_p': packet[TCP].sport,
                 'id_resp_p': packet[TCP].dport,
-                'service': self._guess_service(packet[TCP].dport)
+                'service': self._guess_service(packet[TCP].dport),
+                'conn_state': self._get_tcp_state(flags),
+                'history': self._get_tcp_history(flags)
             })
         # UDP packet
         elif packet.haslayer(UDP):
@@ -113,13 +173,17 @@ class NetworkSniffer:
                 'proto': 'udp',
                 'id_orig_p': packet[UDP].sport,
                 'id_resp_p': packet[UDP].dport,
-                'service': self._guess_service(packet[UDP].dport)
+                'service': self._guess_service(packet[UDP].dport),
+                'conn_state': 'SF',  # Assume successful for UDP
+                'history': 'Ud'
             })
         # ICMP packet
         elif packet.haslayer(ICMP):
             packet_info.update({
                 'proto': 'icmp',
-                'service': 'icmp'
+                'service': 'icmp',
+                'conn_state': 'OTH',
+                'history': 'C'
             })
 
         return packet_info
