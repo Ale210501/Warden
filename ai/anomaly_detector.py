@@ -58,16 +58,13 @@ class AnomalyDetector:
         else:
             self.alert_log_path = Path(alert_log_path)
         
-        # Feature names based on training dataset
-        self.feature_columns = [
-            'id.orig_p', 'id.resp_p', 'proto', 'service', 'duration',
-            'orig_bytes', 'resp_bytes', 'conn_state', 'local_orig',
-            'local_resp', 'missed_bytes', 'history', 'orig_pkts',
-            'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-        ]
-        
-        # Load model
+        # Load model and encoders
         self.model = self._load_model()
+        self.feature_encoders = self._load_feature_encoders()
+        self.feature_columns = self._load_feature_names()
+        
+        self.logger.info(f"Loaded {len(self.feature_columns)} features from training")
+        self.logger.info(f"Loaded {len(self.feature_encoders)} categorical encoders")
         
     def _load_model(self):
         """Load the trained Random Forest model"""
@@ -89,15 +86,46 @@ class AnomalyDetector:
             self.logger.error("Try re-training and saving with joblib.dump() instead of pickle")
             raise
     
+    def _load_feature_encoders(self):
+        """Load feature encoders used during training"""
+        try:
+            import joblib
+            encoder_path = self.model_path.parent / 'feature_encoders.pkl'
+            encoders = joblib.load(encoder_path)
+            self.logger.info(f"Feature encoders loaded from {encoder_path}")
+            return encoders
+        except Exception as e:
+            self.logger.warning(f"Could not load feature encoders: {e}")
+            self.logger.warning("Using default encoding - this may affect model performance")
+            return {}
+    
+    def _load_feature_names(self):
+        """Load feature names used during training"""
+        try:
+            import joblib
+            features_path = self.model_path.parent / 'feature_names.pkl'
+            feature_names = joblib.load(features_path)
+            self.logger.info(f"Feature names loaded from {features_path}")
+            return feature_names
+        except Exception as e:
+            self.logger.warning(f"Could not load feature names: {e}")
+            # Fallback to default feature names
+            return [
+                'id.orig_p', 'id.resp_p', 'proto', 'service', 'duration',
+                'orig_bytes', 'resp_bytes', 'conn_state', 'local_orig',
+                'local_resp', 'missed_bytes', 'history', 'orig_pkts',
+                'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
+            ]
+    
     def _preprocess_packet(self, packet_dict: Dict[str, Any]) -> pd.DataFrame:
         """
-        Preprocess packet data for model prediction
+        Preprocess packet data for model prediction using same transformations as training
         
         Args:
             packet_dict: Dictionary containing packet information
             
         Returns:
-            DataFrame with preprocessed features
+            DataFrame with preprocessed features matching training distribution
         """
         # Create a copy to avoid modifying original
         data = packet_dict.copy()
@@ -106,59 +134,40 @@ class AnomalyDetector:
         if 'service' in data:
             data['service'] = self.SERVICE_MAP.get(data['service'], '-')
         
-        # Ensure all required features exist
+        # Build feature dictionary with all required columns
         features = {}
         for col in self.feature_columns:
-            key = col.replace('.', '_')  # Convert id.orig_p to id_orig_p format
+            # Try both formats: 'id.orig_p' and 'id_orig_p'
+            key = col.replace('.', '_')
             
             if key in data:
                 features[col] = data[key]
             elif col in data:
                 features[col] = data[col]
             else:
-                # Set default values for missing features
-                if col in ['id.orig_p', 'id.resp_p', 'orig_pkts', 'resp_pkts', 
-                           'orig_bytes', 'resp_bytes', 'orig_ip_bytes', 'resp_ip_bytes', 
-                           'missed_bytes']:
-                    features[col] = 0
-                elif col in ['local_orig', 'local_resp']:
-                    features[col] = False
-                elif col == 'duration':
-                    features[col] = 0.0
-                else:
-                    features[col] = '-'
+                # Set default values matching training preprocessing (fillna(0))
+                features[col] = 0
         
         # Create DataFrame
         df = pd.DataFrame([features])
         
-        # Encode categorical variables
-        if 'proto' in df.columns:
-            proto_map = {'tcp': 0, 'udp': 1, 'icmp': 2}
-            df['proto'] = df['proto'].map(proto_map).fillna(3)
+        # Apply fillna(0) like in training
+        df = df.fillna(0)
         
-        if 'service' in df.columns:
-            service_map = {
-                'http': 0, 'ssl': 1, 'dns': 2, 'ssh': 3, 'smtp': 4,
-                'ftp': 5, 'telnet': 6, 'smb': 7, '-': 8
-            }
-            df['service'] = df['service'].map(service_map).fillna(8)
-        
-        if 'conn_state' in df.columns:
-            conn_state_map = {
-                'SF': 0, 'S0': 1, 'REJ': 2, 'S1': 3, 'S2': 4,
-                'S3': 5, 'RSTO': 6, 'RSTR': 7, 'RSTOS0': 8,
-                'RSTRH': 9, 'SH': 10, 'SHR': 11, 'OTH': 12
-            }
-            df['conn_state'] = df['conn_state'].map(conn_state_map).fillna(12)
-        
-        # Keep 'history' as a single feature string. The trained model expects
-        # the raw 'history' column (not expanded into multiple one-hot columns).
-        # Do nothing here so 'history' remains available for the model.
-        
-        # Convert boolean columns to int
-        for col in ['local_orig', 'local_resp']:
+        # Apply label encoding to categorical columns using training encoders
+        for col in self.feature_encoders:
             if col in df.columns:
-                df[col] = df[col].astype(int)
+                le = self.feature_encoders[col]
+                try:
+                    # Convert to string and encode
+                    df[col] = le.transform(df[col].astype(str))
+                except ValueError as e:
+                    # Handle unknown categories - use most frequent class or 0
+                    self.logger.warning(f"Unknown value in {col}: {df[col].values[0]}. Using default encoding.")
+                    df[col] = 0
+        
+        # Ensure column order matches training
+        df = df[self.feature_columns]
         
         return df
     
