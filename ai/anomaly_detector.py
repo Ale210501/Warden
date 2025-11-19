@@ -151,12 +151,9 @@ class AnomalyDetector:
             }
             df['conn_state'] = df['conn_state'].map(conn_state_map).fillna(12)
         
-        # Encode history (one-hot for common patterns)
-        if 'history' in df.columns:
-            history_patterns = ['s', 'a', 'f', 'r', 'p']
-            for pattern in history_patterns:
-                df[f'history_{pattern}'] = df['history'].str.contains(pattern, na=False).astype(int)
-            df = df.drop('history', axis=1)
+        # Keep 'history' as a single feature string. The trained model expects
+        # the raw 'history' column (not expanded into multiple one-hot columns).
+        # Do nothing here so 'history' remains available for the model.
         
         # Convert boolean columns to int
         for col in ['local_orig', 'local_resp']:
