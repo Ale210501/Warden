@@ -9,6 +9,7 @@ from styles import apply_custom_styles
 from sidebar import render_sidebar
 from home_page import render_home
 from login_page import render_login, check_authentication, logout
+from settings_page import render_settings
 
 # Page configuration
 st.set_page_config(
@@ -56,8 +57,7 @@ def main():
             st.write(f"**Logged in as:** {st.session_state.username}")
         st.info("User profile page - Coming soon")
     elif page == "Settings":
-        st.title("⚙️ Settings")
-        st.info("Settings page - Coming soon")
+        render_settings()
     elif page == "Logout":
         logout()
         st.rerun()

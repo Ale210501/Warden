@@ -440,6 +440,50 @@ class WardenDatabase:
         except Exception as e:
             print(f"Error setting system setting: {e}")
             return False
+    
+    def update_user_password(self, user_id: int, password_hash: str) -> bool:
+        """Update user password by user ID"""
+        try:
+            conn = self._get_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                UPDATE users SET password_hash = ? WHERE id = ?
+            ''', (password_hash, user_id))
+            
+            conn.commit()
+            cursor.close()
+            conn.close()
+            return True
+            
+        except Exception as e:
+            print(f"Error updating password: {e}")
+            return False
+    
+    def get_user_sessions(self, user_id: int, limit: int = 10) -> List[Dict]:
+        """Get user session history"""
+        try:
+            conn = self._get_connection()
+            cursor = conn.cursor()
+            
+            cursor.execute('''
+                SELECT id, login_time, logout_time, ip_address, user_agent
+                FROM session_logs 
+                WHERE user_id = ?
+                ORDER BY login_time DESC
+                LIMIT ?
+            ''', (user_id, limit))
+            
+            rows = cursor.fetchall()
+            sessions = [dict(row) for row in rows]
+            
+            cursor.close()
+            conn.close()
+            return sessions
+            
+        except Exception as e:
+            print(f"Error getting user sessions: {e}")
+            return []
 
 
 # Singleton instance
