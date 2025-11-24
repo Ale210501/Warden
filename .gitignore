@@ -132,6 +132,7 @@ dmypy.json
 # Warden-specific: ignore log files (CSV and JSON)
 data/*.csv
 data/*.json
+data/*.db
 
 # Keep the data directory structure but ignore log files
 !data/.gitkeep
