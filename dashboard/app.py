@@ -10,6 +10,8 @@ from sidebar import render_sidebar
 from home_page import render_home
 from login_page import render_login, check_authentication, logout
 from settings_page import render_settings
+from alert_page import render_alert_page
+from profile_page import render_profile_page
 
 # Page configuration
 st.set_page_config(
@@ -46,16 +48,12 @@ def main():
     if page == "Home":
         render_home()
     elif page == "Alert":
-        st.title("🚨 Alert Management")
-        st.info("Alert management page - Coming soon")
+        render_alert_page()
     elif page == "Honeynet":
         st.title("🕸️ Honeynet")
         st.info("Honeynet monitoring page - Coming soon")
     elif page == "Profile":
-        st.title("👤 Profile")
-        if 'username' in st.session_state:
-            st.write(f"**Logged in as:** {st.session_state.username}")
-        st.info("User profile page - Coming soon")
+        render_profile_page()
     elif page == "Settings":
         render_settings()
     elif page == "Logout":
