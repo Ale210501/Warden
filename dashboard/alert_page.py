@@ -63,28 +63,28 @@ def render_alert_filters():
         severity_filter = st.multiselect(
             "Severity",
             options=['critical', 'high', 'medium', 'low'],
-            default=['critical', 'high', 'medium', 'low']
+            default=[]
         )
     
     with col2:
         status_filter = st.multiselect(
             "Status",
             options=['Active', 'Investigating', 'Resolved', 'False Positive'],
-            default=['Active', 'Investigating', 'Resolved', 'False Positive']
+            default=[]
         )
     
     with col3:
         protocol_filter = st.multiselect(
             "Protocol",
             options=['TCP', 'UDP', 'ICMP', 'HTTP', 'HTTPS', 'SSH', 'FTP', 'DNS'],
-            default=['TCP', 'UDP', 'ICMP', 'HTTP', 'HTTPS', 'SSH', 'FTP', 'DNS']
+            default=[]
         )
     
     with col4:
         date_range = st.selectbox(
             "Time Range",
             options=['Last 24 hours', 'Last 7 days', 'Last 30 days', 'All time'],
-            index=2
+            index=3
         )
     
     # Search box
@@ -99,14 +99,17 @@ def filter_alerts(alerts, severity_filter, status_filter, protocol_filter, date_
     """Apply filters to alerts"""
     df = pd.DataFrame(alerts)
     
-    # Apply severity filter
-    df = df[df['severity'].isin(severity_filter)]
+    # Apply severity filter (only if filter is active)
+    if severity_filter:
+        df = df[df['severity'].isin(severity_filter)]
     
-    # Apply status filter
-    df = df[df['status'].isin(status_filter)]
+    # Apply status filter (only if filter is active)
+    if status_filter:
+        df = df[df['status'].isin(status_filter)]
     
-    # Apply protocol filter
-    df = df[df['protocol'].isin(protocol_filter)]
+    # Apply protocol filter (only if filter is active)
+    if protocol_filter:
+        df = df[df['protocol'].isin(protocol_filter)]
     
     # Apply date range filter
     df['timestamp_dt'] = pd.to_datetime(df['timestamp'])
@@ -195,27 +198,24 @@ def get_status_color(status):
 
 
 def render_alert_list(df):
-    """Render list of alerts"""
+    """Render list of alerts with load more functionality"""
     st.markdown("<h3 style='color: #90caf9; margin-top: 20px;'>🚨 Alert List</h3>", unsafe_allow_html=True)
     
     if len(df) == 0:
         st.info("No alerts match the selected filters.")
         return
     
-    # Pagination
-    alerts_per_page = 10
-    total_pages = (len(df) - 1) // alerts_per_page + 1
+    # Initialize session state for number of alerts to show
+    if 'alerts_to_show' not in st.session_state:
+        st.session_state.alerts_to_show = 10
     
-    col1, col2, col3 = st.columns([1, 2, 1])
-    with col2:
-        page = st.selectbox("Page", range(1, total_pages + 1), format_func=lambda x: f"Page {x} of {total_pages}")
-    
-    start_idx = (page - 1) * alerts_per_page
-    end_idx = start_idx + alerts_per_page
-    page_alerts = df.iloc[start_idx:end_idx]
+    # Get alerts to display
+    alerts_per_load = 10
+    current_count = min(st.session_state.alerts_to_show, len(df))
+    display_alerts = df.iloc[:current_count]
     
     # Display alerts
-    for idx, alert in page_alerts.iterrows():
+    for idx, alert in display_alerts.iterrows():
         severity_color = get_severity_color(alert['severity'])
         severity_icon = get_severity_icon(alert['severity'])
         status_color = get_status_color(alert['status'])
@@ -259,6 +259,27 @@ def render_alert_list(df):
                 with col_b:
                     if st.button("✅ Resolve", key=f"resolve_{alert['id']}", use_container_width=True):
                         st.success(f"Alert {alert['id']} marked as resolved")
+    
+    # Show "Load More" button if there are more alerts
+    if current_count < len(df):
+        remaining = len(df) - current_count
+        st.markdown("<div style='text-align: center; margin: 30px 0;'>", unsafe_allow_html=True)
+        
+        col1, col2, col3 = st.columns([1, 2, 1])
+        with col2:
+            if st.button(f"📥 Load More ({min(alerts_per_load, remaining)} of {remaining} remaining)", 
+                        type="primary", use_container_width=True, key="load_more_btn"):
+                st.session_state.alerts_to_show += alerts_per_load
+                st.rerun()
+        
+        st.markdown("</div>", unsafe_allow_html=True)
+    else:
+        # All alerts loaded
+        st.markdown("""
+            <div style='text-align: center; padding: 20px; color: #90caf9;'>
+                <p style='font-size: 16px;'>✅ All alerts loaded ({} total)</p>
+            </div>
+        """.format(len(df)), unsafe_allow_html=True)
 
 
 def render_alert_page():
@@ -272,6 +293,12 @@ def render_alert_page():
     
     # Render filters
     severity_filter, status_filter, protocol_filter, date_range, search_query = render_alert_filters()
+    
+    # Reset alerts_to_show when filters change
+    filter_key = f"{severity_filter}_{status_filter}_{protocol_filter}_{date_range}_{search_query}"
+    if 'last_filter_key' not in st.session_state or st.session_state.last_filter_key != filter_key:
+        st.session_state.alerts_to_show = 10
+        st.session_state.last_filter_key = filter_key
     
     # Filter alerts
     filtered_df = filter_alerts(all_alerts, severity_filter, status_filter, protocol_filter, date_range, search_query)
