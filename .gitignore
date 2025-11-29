@@ -129,14 +129,26 @@ dmypy.json
 *.sublime-workspace
 *.sublime-project
 
-# Warden-specific: ignore log files (CSV and JSON)
-data/*.csv
-data/*.json
-data/*.db
+# Warden-specific: ignore log files and sensitive data
+*.csv
+*.json
+*.db
 
-# Keep the data directory structure but ignore log files
-!data/.gitkeep
+# WireGuard configuration (sensitive)
+wireguard/*.conf
+server/wireguard/*.conf
+raspberry/wireguard/*.conf
+
+# Keep specific files if needed (uncomment if necessary)
+# !config/settings.yaml
+# !config/server_settings.yaml
+# !config/raspberry_settings.yaml
 
 # Documentation files
 docs/*.pdf
 docs/*.docx
+
+# Temporary and system files
+*.tmp
+*.bak
+.DS_Store
