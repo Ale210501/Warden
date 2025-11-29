@@ -17,3 +17,8 @@ pyyaml>=6.0
 
 # Logging
 python-json-logger>=2.0
+
+# WireGuard management (system level - install with apt)
+# Note: WireGuard itself is installed via apt-get (wireguard, wireguard-tools)
+# This Python package is for advanced management only (optional)
+# wireguard-tools>=0.1.0

@@ -1,0 +1,36 @@
+# WireGuard Client Configuration for Raspberry Pi
+# Copy this to wg-client.conf and fill in the values
+
+[Interface]
+# Raspberry Pi private key (generate with: wg genkey)
+PrivateKey = YOUR_RASPBERRY_PRIVATE_KEY_HERE
+
+# Raspberry Pi VPN IP address
+Address = 10.8.0.2/24
+
+# DNS servers (optional, use server's DNS)
+DNS = 10.8.0.1, 8.8.8.8
+
+# Routes to add when tunnel comes up
+# PostUp = iptables -A FORWARD -i wg0 -j ACCEPT
+# PostUp = iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+
+# Cleanup when tunnel goes down
+# PostDown = iptables -D FORWARD -i wg0 -j ACCEPT
+# PostDown = iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+
+
+[Peer]
+# Server's public key (generate on server with: wg pubkey < server_private.key)
+PublicKey = YOUR_SERVER_PUBLIC_KEY_HERE
+
+# Server's public endpoint (IP:Port)
+Endpoint = YOUR_SERVER_PUBLIC_IP:51820
+
+# Allowed IPs - traffic to these IPs goes through the tunnel
+# 10.8.0.0/24 = VPN network
+# Add server's internal network if needed
+AllowedIPs = 10.8.0.0/24
+
+# Keep alive every 25 seconds to maintain NAT mappings
+PersistentKeepalive = 25

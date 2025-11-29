@@ -5,11 +5,19 @@ network:
   interface: "eth0"  # Interface da monitorare
   promiscuous_mode: true
 
-# Server Connection (WireGuard)
+# Server Connection (WireGuard VPN)
 server:
-  endpoint: "10.0.0.1:51820"  # IP del server WireGuard
-  api_url: "http://10.0.0.1:8000/api"
-  ws_url: "ws://10.0.0.1:8000/ws"
+  # WireGuard endpoint (public IP and port of the server)
+  wireguard_endpoint: "YOUR_SERVER_PUBLIC_IP:51820"
+  
+  # Internal VPN addresses (after WireGuard connection)
+  vpn_server_ip: "10.8.0.1"  # Server's IP in the VPN network
+  
+  # API endpoints (use VPN IP after connection)
+  api_url: "http://10.8.0.1:8000/api"
+  ws_url: "ws://10.8.0.1:8000/ws"
+  
+  # Authentication
   auth_token: "your-auth-token-here"
 
 # Sniffer Settings
@@ -21,13 +29,25 @@ sniffer:
 # Honeypot Settings
 honeypot:
   enabled: true
-  ports:
-    - 22    # SSH
-    - 23    # Telnet
-    - 80    # HTTP
-    - 3306  # MySQL
+  
+  # Services to simulate on Raspberry Pi
+  services:
+    ssh:
+      enabled: true
+      port: 2222  # Non-standard port to avoid conflicts
+    http:
+      enabled: true
+      port: 8080
+    ftp:
+      enabled: true
+      port: 2121
+  
+  # T-Pot integration (on server, through VPN)
   redirect_to_tpot: true
-  tpot_endpoint: "10.0.0.1:64297"
+  tpot_endpoint: "10.8.0.1:64297"  # T-Pot on server via VPN
+  
+  # Forward captured attacks to T-Pot
+  forward_attacks: true
 
 # Logging
 logging:
