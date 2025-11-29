@@ -1,0 +1,19 @@
+# Raspberry Requirements
+
+# Network scanning
+scapy>=2.5.0
+pyshark>=0.6
+
+# Data processing
+pandas>=1.5
+numpy>=1.24
+
+# Communication
+requests>=2.31.0
+websocket-client>=1.6.0
+
+# Configuration
+pyyaml>=6.0
+
+# Logging
+python-json-logger>=2.0

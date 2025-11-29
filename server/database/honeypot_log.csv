@@ -1,0 +1,9 @@
+timestamp,src,interaction
+2025-11-04T00:00:00Z,10.0.0.5,connection_attempt2025-11-04T14:41:50.041709Z,SSH,127.0.0.1,63307,connection_attempt,
+2025-11-04T14:41:54.955175Z,HTTP,127.0.0.1,63310,connection_attempt,
+2025-11-04T14:41:54.956921Z,HTTP,127.0.0.1,63310,http_request,"GET / HTTP/1.1
+User-Agent: Mozilla/5.0 (Windows NT; Windows NT 10.0; it-IT) WindowsPowerShell/5.1.22621.6133
+Host: 127.0.0.1:8080
+Connection: Keep-Alive
+
+"

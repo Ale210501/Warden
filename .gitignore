@@ -136,3 +136,7 @@ data/*.db
 
 # Keep the data directory structure but ignore log files
 !data/.gitkeep
+
+# Documentation files
+docs/*.pdf
+docs/*.docx

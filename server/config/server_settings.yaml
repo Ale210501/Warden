@@ -1,0 +1,66 @@
+# Server Configuration
+
+# API Settings
+api:
+  host: "0.0.0.0"
+  port: 8000
+  debug: false
+  cors_origins:
+    - "http://localhost:8501"  # Dashboard Streamlit
+    - "http://localhost:3000"  # Dashboard React (future)
+
+# Database
+database:
+  type: "sqlite"  # o "postgresql"
+  sqlite_path: "../../data/warden.db"
+  # PostgreSQL (se usato)
+  # host: "localhost"
+  # port: 5432
+  # name: "warden_db"
+  # user: "warden"
+  # password: "your-password"
+
+# AI Model
+ai:
+  model_path: "../../data/models/anomaly_model.pkl"
+  encoders_path: "../../data/models/feature_encoders.pkl"
+  features_path: "../../data/models/feature_names.pkl"
+  threshold: 0.8
+  retrain_interval_hours: 24
+
+# N8N
+n8n:
+  enabled: true
+  webhook_url: "http://localhost:5678/webhook/warden-alert"
+  notification_channels:
+    - "email"
+    - "telegram"
+    - "slack"
+
+# T-Pot Honeypot
+tpot:
+  enabled: true
+  docker_network: "tpot_network"
+  web_interface: "http://localhost:64297"
+  data_path: "/opt/tpot/data"
+
+# WireGuard VPN
+wireguard:
+  interface: "wg0"
+  port: 51820
+  server_ip: "10.0.0.1/24"
+  private_key_path: "/etc/wireguard/privatekey"
+  public_key_path: "/etc/wireguard/publickey"
+
+# Security
+security:
+  jwt_secret: "your-super-secret-jwt-key-change-this"
+  jwt_algorithm: "HS256"
+  access_token_expire_minutes: 30
+  
+# Logging
+logging:
+  level: "INFO"
+  file: "/var/log/warden/server.log"
+  max_size_mb: 200
+  backup_count: 10

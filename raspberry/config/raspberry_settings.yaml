@@ -1,0 +1,37 @@
+# Raspberry Pi Configuration
+
+# Network Interface
+network:
+  interface: "eth0"  # Interface da monitorare
+  promiscuous_mode: true
+
+# Server Connection (WireGuard)
+server:
+  endpoint: "10.0.0.1:51820"  # IP del server WireGuard
+  api_url: "http://10.0.0.1:8000/api"
+  ws_url: "ws://10.0.0.1:8000/ws"
+  auth_token: "your-auth-token-here"
+
+# Sniffer Settings
+sniffer:
+  capture_interval: 60  # Secondi tra invii al server
+  packet_buffer_size: 1000
+  protocols: ["TCP", "UDP", "ICMP"]
+  
+# Honeypot Settings
+honeypot:
+  enabled: true
+  ports:
+    - 22    # SSH
+    - 23    # Telnet
+    - 80    # HTTP
+    - 3306  # MySQL
+  redirect_to_tpot: true
+  tpot_endpoint: "10.0.0.1:64297"
+
+# Logging
+logging:
+  level: "INFO"
+  file: "/var/log/warden/raspberry.log"
+  max_size_mb: 100
+  backup_count: 5

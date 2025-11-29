@@ -1,6 +1,7 @@
-"""sniffer.sniffer
+"""raspberry.sniffer.sniffer
 
 Network traffic monitoring module using Scapy.
+Sends captured packets to server via API.
 """
 
 from scapy.all import sniff, Packet
@@ -9,7 +10,14 @@ from datetime import datetime
 import os
 import logging
 from typing import Optional, Dict, Any
-from packet_logger import PacketLogger, PacketInfo  # Import diretto invece che relativo
+import sys
+from pathlib import Path
+
+# Add parent directory to path for imports
+sys.path.append(str(Path(__file__).parent.parent.parent))
+from shared.models import NetworkPacket
+from shared.utils import format_timestamp
+from raspberry.sniffer.packet_logger import PacketLogger, PacketInfo
 
 class NetworkSniffer:
     # Common service ports
@@ -30,20 +38,8 @@ class NetworkSniffer:
         5432: 'postgresql'
     }
 
-    # TCP Connection states
-    TCP_STATES = {
-        'S': 'SYN',
-        'SA': 'SYN-ACK',
-        'A': 'ACK',
-        'F': 'FIN',
-        'R': 'RST',
-        'P': 'PUSH',
-        'FA': 'FIN-ACK'
-    }
-
     def _is_local_ip(self, ip: str) -> bool:
         """Check if an IP address is local"""
-        # Consider private IP ranges as local
         return (ip.startswith('10.') or
                 ip.startswith('172.16.') or
                 ip.startswith('192.168.') or
@@ -52,7 +48,7 @@ class NetworkSniffer:
     def _get_tcp_state(self, flags: int) -> str:
         """Determine TCP connection state from flags"""
         if flags & 0x02:  # SYN
-            return 'S0' if not (flags & 0x10) else 'S1'  # SYN or SYN-ACK
+            return 'S0' if not (flags & 0x10) else 'S1'
         elif flags & 0x01:  # FIN
             return 'SF'
         elif flags & 0x04:  # RST
@@ -66,86 +62,83 @@ class NetworkSniffer:
     def _get_tcp_history(self, flags: int) -> str:
         """Create TCP connection history string from flags"""
         history = []
-        if flags & 0x02: history.append('s')  # SYN
-        if flags & 0x10: history.append('a')  # ACK
-        if flags & 0x08: history.append('p')  # PSH
-        if flags & 0x01: history.append('f')  # FIN
-        if flags & 0x04: history.append('r')  # RST
+        if flags & 0x02: history.append('s')
+        if flags & 0x10: history.append('a')
+        if flags & 0x08: history.append('p')
+        if flags & 0x01: history.append('f')
+        if flags & 0x04: history.append('r')
         return ''.join(history)
 
-    def __init__(self, interface: Optional[str] = None):
+    def __init__(self, interface: Optional[str] = None, server_url: Optional[str] = None):
         """
         Initialize the network sniffer
         Args:
-            interface: Network interface to sniff on. If None, will use default interface
+            interface: Network interface to sniff on
+            server_url: URL of server API to send packets to
         """
         self.interface = interface
+        self.server_url = server_url
         self.logger = PacketLogger()
         
     def _guess_service(self, port: int) -> str:
-        """
-        Guess service based on port number
-        Args:
-            port: Port number
-        Returns:
-            Service name or 'unknown'
-        """
+        """Guess service based on port number"""
         return self.COMMON_PORTS.get(port, 'unknown')
         
     def packet_callback(self, packet: Packet) -> None:
-        """
-        Callback function to process each captured packet
-        Args:
-            packet: Captured network packet
-        """
-        print("Pacchetto ricevuto!")  # Debug print
+        """Callback function to process each captured packet"""
+        print("Pacchetto ricevuto!")
         packet_dict = self.extract_packet_info(packet)
         if packet_dict:
-            # Create PacketInfo object and log it
+            # Create PacketInfo object and log it locally
             packet_info = self.logger.create_packet_info(packet_dict)
             self.logger.log_packet(packet_info)
             
-            # Print packet info to console
+            # Send to server if URL configured
+            if self.server_url:
+                self._send_to_server(packet_dict)
+            
             print(f"Pacchetto: {packet_info.proto} da {packet_info.id_orig_h}:{packet_info.id_orig_p} "
                   f"a {packet_info.id_resp_h}:{packet_info.id_resp_p} ({packet_info.service})")
 
+    def _send_to_server(self, packet_dict: Dict[str, Any]) -> None:
+        """Send packet data to server via API"""
+        try:
+            import requests
+            response = requests.post(
+                f"{self.server_url}/api/packets",
+                json=packet_dict,
+                timeout=5
+            )
+            if response.status_code != 200:
+                logging.warning(f"Failed to send packet to server: {response.status_code}")
+        except Exception as e:
+            logging.error(f"Error sending packet to server: {e}")
+
     def extract_packet_info(self, packet: Packet) -> Optional[Dict[str, Any]]:
-        """
-        Extract relevant information from the packet
-        Args:
-            packet: Network packet to analyze
-        Returns:
-            Dictionary containing packet information or None if packet should be ignored
-        """
-        # Skip packets without IP layer
+        """Extract relevant information from the packet"""
         if not packet.haslayer(IP):
             return None
 
-        # Generate unique ID for the connection
         import uuid
-        uid = str(uuid.uuid4())[:8]  # Using first 8 chars of UUID
+        uid = str(uuid.uuid4())[:8]
+        ts = format_timestamp()
 
-        # Get current timestamp
-        ts = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
-
-        # Calculate IP addresses
         src_ip = packet[IP].src
         dst_ip = packet[IP].dst
 
-        # Base packet info
         packet_info = {
             'ts': ts,
             'uid': uid,
             'id_orig_h': src_ip,
-            'id_orig_p': 0,  # Will be updated if TCP/UDP
+            'id_orig_p': 0,
             'id_resp_h': dst_ip,
-            'id_resp_p': 0,  # Will be updated if TCP/UDP
+            'id_resp_p': 0,
             'proto': 'Unknown',
             'service': 'Unknown',
             'duration': 0.0,
             'orig_bytes': len(packet),
-            'resp_bytes': 0,  # Will be updated based on response
-            'conn_state': 'OTH',  # Default state
+            'resp_bytes': 0,
+            'conn_state': 'OTH',
             'local_orig': self._is_local_ip(src_ip),
             'local_resp': self._is_local_ip(dst_ip),
             'missed_bytes': 0,
@@ -156,7 +149,6 @@ class NetworkSniffer:
             'resp_ip_bytes': 0
         }
 
-        # TCP packet
         if packet.haslayer(TCP):
             flags = packet[TCP].flags
             packet_info.update({
@@ -167,17 +159,15 @@ class NetworkSniffer:
                 'conn_state': self._get_tcp_state(flags),
                 'history': self._get_tcp_history(flags)
             })
-        # UDP packet
         elif packet.haslayer(UDP):
             packet_info.update({
                 'proto': 'udp',
                 'id_orig_p': packet[UDP].sport,
                 'id_resp_p': packet[UDP].dport,
                 'service': self._guess_service(packet[UDP].dport),
-                'conn_state': 'SF',  # Assume successful for UDP
+                'conn_state': 'SF',
                 'history': 'Ud'
             })
-        # ICMP packet
         elif packet.haslayer(ICMP):
             packet_info.update({
                 'proto': 'icmp',
@@ -189,31 +179,20 @@ class NetworkSniffer:
         return packet_info
 
     def start_sniffing(self, filter: str = "", count: int = 0) -> None:
-        """
-        Start capturing network packets
-        Args:
-            filter: BPF filter string to filter packets
-            count: Number of packets to capture (0 for infinite)
-        """
+        """Start capturing network packets"""
         try:
             from scapy.arch.windows import get_windows_if_list
             
-            log_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'traffic_log.csv')
+            log_file = Path(__file__).parent.parent.parent / 'data' / 'traffic_log.csv'
             print(f"Starting packet capture{' on interface ' + self.interface if self.interface else ''}")
             print(f"Filter: {filter if filter else 'None'}")
             print(f"Logging to: {log_file}")
             
-            # List available interfaces
             interfaces = get_windows_if_list()
             print("\nAvailable interfaces:")
             for iface in interfaces:
                 print(f"- {iface['name']} ({iface['description']})")
             
-            if self.interface:
-                print(f"\nUsing specified interface: {self.interface}")
-            else:
-                print("\nUsing default interface")
-                
             print("\nIn attesa di pacchetti... (Premi Ctrl+C per terminare)")
             print("-" * 80)
             
@@ -236,18 +215,10 @@ class NetworkSniffer:
             self.logger.close()
 
 def start(interface: Optional[str] = None, filter: str = "", count: int = 0) -> None:
-    """Start packet capture with the given parameters.
-    
-    Args:
-        interface: Network interface to sniff on. If None, will use default interface
-        filter: BPF filter string to filter packets
-        count: Number of packets to capture (0 for infinite)
-    """
+    """Start packet capture with the given parameters"""
     sniffer = NetworkSniffer(interface)
     sniffer.start_sniffing(filter, count)
 
 if __name__ == "__main__":
-    # Create and start the sniffer
     sniffer = NetworkSniffer()
-    # You can add a filter here, for example "tcp" for TCP traffic only
     sniffer.start_sniffing()
