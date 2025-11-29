@@ -36,7 +36,14 @@ async def receive_packet(packet: Dict[str, Any]):
         
         if alert:
             logger.warning(f"Malicious traffic detected: {alert['description']}")
-            # TODO: Send notification via N8N
+            # Invio notifica a n8n tramite webhook
+            import requests
+            try:
+                n8n_url = "http://localhost:5678/webhook/send-alert"  # Modifica se necessario
+                requests.post(n8n_url, json=alert, timeout=5)
+                logger.info("Alert inviato a n8n")
+            except Exception as e:
+                logger.error(f"Errore invio alert a n8n: {e}")
             return {"status": "alert", "alert": alert}
         
         return {"status": "ok"}
