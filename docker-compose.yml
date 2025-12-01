@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  # Raspberry Pi Network Monitor
+  raspberry:
+    build:
+      context: ./raspberry
+      dockerfile: Dockerfile
+    container_name: warden-raspberry
+    network_mode: host
+    privileged: true
+    restart: unless-stopped
+    volumes:
+      - ./raspberry/config:/app/config
+      - ./data/logs:/app/logs
+      - ./raspberry:/app:ro
+    environment:
+      - SERVER_URL=http://YOUR_SERVER_IP:8000
+      - LOG_LEVEL=INFO
+
+volumes:
+  data:
+    driver: local
