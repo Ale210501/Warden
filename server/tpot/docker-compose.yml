@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  tpot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tpot-honeypot
+    hostname: tpot
+    
+    # Configurazione di rete
+    networks:
+      - warden-network
+    ports:
+      # SSH
+      - "22:22"
+      # Telnet
+      - "23:23"
+      # SMTP
+      - "25:25"
+      # HTTP
+      - "80:80"
+      # HTTPS
+      - "443:443"
+      # MySQL
+      - "3306:3306"
+      # PostgreSQL
+      - "5432:5432"
+      # VNC
+      - "5900:5900"
+      # HTTP alternativo
+      - "8080:8080"
+      # Jupyter
+      - "8888:8888"
+      # Elasticsearch
+      - "9200:9200"
+    
+    # Volumi per persistenza dati
+    volumes:
+      - tpot-data:/opt/tpot
+      - tpot-logs:/var/log
+      - /var/run/docker.sock:/var/run/docker.sock
+    
+    # Configurazione di sistema
+    privileged: true
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_PTRACE
+    
+    # Variabili di ambiente
+    environment:
+      - DEBIAN_FRONTEND=noninteractive
+      - TPOT_MODE=prod
+    
+    # Politica di riavvio
+    restart: unless-stopped
+    
+    # Limiti di risorse (opzionale)
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+volumes:
+  tpot-data:
+  tpot-logs:
+
+networks:
+  warden-network:
+    driver: bridge
