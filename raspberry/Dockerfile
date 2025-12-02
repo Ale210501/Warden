@@ -9,24 +9,25 @@ RUN apt-get update && apt-get install -y \
     tcpdump \
     libpcap-dev \
     gcc \
+    iptables \
+    sudo \
     && rm -rf /var/lib/apt/lists/*
 
 # Copia i requirements e installa le dipendenze Python
-COPY requirements.txt .
+COPY raspberry/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copia il codice sorgente
-COPY . .
-
-# Copia anche i moduli condivisi
-COPY ../shared /app/shared
+COPY raspberry/ /app/raspberry/
+COPY shared/ /app/shared/
 
 # Espone la porta per comunicazioni (se necessario)
 EXPOSE 8080
+EXPOSE 8001
 
 # Variabili d'ambiente
 ENV PYTHONUNBUFFERED=1
 ENV LOG_LEVEL=INFO
 
 # Comando di avvio
-CMD ["python", "main.py"]
+CMD ["python", "raspberry/main.py"]

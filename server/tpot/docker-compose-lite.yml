@@ -1,0 +1,118 @@
+version: '3.8'
+
+services:
+  # Cowrie - SSH/Telnet Honeypot
+  cowrie:
+    image: cowrie/cowrie:latest
+    container_name: tpot-cowrie
+    restart: unless-stopped
+    networks:
+      - tpot-network
+    ports:
+      - "2222:2222"
+      - "2223:2223"
+    volumes:
+      - cowrie-data:/cowrie/cowrie-git/var
+      - cowrie-logs:/cowrie/cowrie-git/var/log/cowrie
+    environment:
+      - COWRIE_JSON_LOGGING=yes
+
+  # Dionaea - Multi-protocol Honeypot
+  dionaea:
+    image: dinotools/dionaea:latest
+    container_name: tpot-dionaea
+    restart: unless-stopped
+    networks:
+      - tpot-network
+    ports:
+      - "21:21"     # FTP
+      - "42:42"     # TFTP
+      - "135:135"   # MSRPC
+      - "445:445"   # SMB
+      - "1433:1433" # MSSQL
+      - "3306:3306" # MySQL
+      - "5060:5060" # SIP
+    volumes:
+      - dionaea-data:/opt/dionaea/var/dionaea
+      - dionaea-logs:/opt/dionaea/var/log
+
+  # Honeytrap - Network honeypot
+  honeytrap:
+    image: honeytrap/honeytrap:latest
+    container_name: tpot-honeytrap
+    restart: unless-stopped
+    networks:
+      - tpot-network
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    volumes:
+      - honeytrap-data:/data
+      - honeytrap-logs:/var/log/honeytrap
+    command: --config /data/config.toml
+
+  # ElasticSearch - Log storage
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: tpot-elasticsearch
+    restart: unless-stopped
+    networks:
+      - tpot-network
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  # Kibana - Dashboard
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: tpot-kibana
+    restart: unless-stopped
+    networks:
+      - tpot-network
+    ports:
+      - "5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+
+  # Logstash - Log processing
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.11.0
+    container_name: tpot-logstash
+    restart: unless-stopped
+    networks:
+      - tpot-network
+    ports:
+      - "5044:5044"
+    volumes:
+      - logstash-config:/usr/share/logstash/pipeline
+      - cowrie-logs:/logs/cowrie:ro
+      - dionaea-logs:/logs/dionaea:ro
+    environment:
+      - "LS_JAVA_OPTS=-Xms256m -Xmx256m"
+    depends_on:
+      - elasticsearch
+
+volumes:
+  cowrie-data:
+  cowrie-logs:
+  dionaea-data:
+  dionaea-logs:
+  honeytrap-data:
+  honeytrap-logs:
+  elasticsearch-data:
+  logstash-config:
+
+networks:
+  tpot-network:
+    driver: bridge

@@ -62,8 +62,9 @@ RUN ln -sf /home/tpot/tpotce /opt/tpot && \
 EXPOSE 22 23 25 80 443 3306 5432 5900 8080 8888 9200 64297
 
 # Script di avvio
-COPY entrypoint.sh /usr/local/bin/
-RUN chmod +x /usr/local/bin/entrypoint.sh
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh && \
+    sed -i 's/\r$//' /usr/local/bin/entrypoint.sh
 
 WORKDIR /opt/tpot
 

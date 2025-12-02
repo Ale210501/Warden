@@ -19,13 +19,15 @@ sys.path.append(str(Path(__file__).parent.parent))
 from raspberry.wireguard.wireguard_manager import WireGuardManager
 from raspberry.sniffer.sniffer import NetworkSniffer
 from raspberry.honeypot.honeypot import start as start_honeypot
+from raspberry.firewall import get_firewall_manager
+from raspberry.api import router as firewall_router
 
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('/var/log/warden/raspberry.log'),
+        logging.FileHandler('/app/logs/raspberry.log'),
         logging.StreamHandler()
     ]
 )
@@ -45,8 +47,10 @@ class WardenRaspberry:
         
         # Initialize components
         self.wg_manager = WireGuardManager()
+        self.firewall = get_firewall_manager()
         self.sniffer: Optional[NetworkSniffer] = None
         self.honeypot_thread: Optional[threading.Thread] = None
+        self.api_thread: Optional[threading.Thread] = None
         
         self.running = False
         
@@ -148,6 +152,30 @@ class WardenRaspberry:
             logger.error(f"Failed to start honeypot: {e}")
             return False
     
+    def start_api_server(self) -> bool:
+        """Start API server for receiving firewall commands"""
+        logger.info("Starting API server...")
+        
+        try:
+            from fastapi import FastAPI
+            import uvicorn
+            
+            api_app = FastAPI(title="Raspberry Warden API")
+            api_app.include_router(firewall_router, prefix="/api/firewall", tags=["firewall"])
+            
+            def run_api():
+                uvicorn.run(api_app, host="0.0.0.0", port=8001, log_level="info")
+            
+            self.api_thread = threading.Thread(target=run_api, daemon=True)
+            self.api_thread.start()
+            
+            logger.info("API server started on port 8001")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to start API server: {e}")
+            return False
+    
     def monitor_connection(self):
         """Monitor WireGuard connection and restart if needed"""
         while self.running:
@@ -165,10 +193,14 @@ class WardenRaspberry:
         
         self.running = True
         
-        # 1. Start WireGuard VPN
-        if not self.start_wireguard():
-            logger.error("Cannot start without VPN connection. Exiting.")
-            return False
+        # 1. Start WireGuard VPN (opzionale)
+        vpn_required = self.config.get('wireguard', {}).get('required', False)
+        if vpn_required:
+            if not self.start_wireguard():
+                logger.error("Cannot start without VPN connection. Exiting.")
+                return False
+        else:
+            logger.info("WireGuard VPN is optional, skipping...")
         
         # 2. Start packet sniffer
         if not self.start_sniffer():
@@ -178,7 +210,11 @@ class WardenRaspberry:
         if not self.start_honeypot_service():
             logger.warning("Failed to start honeypot, continuing without it")
         
-        # 4. Start connection monitor
+        # 4. Start API server for firewall commands
+        if not self.start_api_server():
+            logger.warning("Failed to start API server, continuing without it")
+        
+        # 5. Start connection monitor
         monitor_thread = threading.Thread(
             target=self.monitor_connection,
             daemon=True

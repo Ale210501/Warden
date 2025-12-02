@@ -12,7 +12,7 @@ from pathlib import Path
 import logging
 
 # Import server components
-from server.api import routes, websocket
+from server.api import routes, websocket, firewall
 from server.api.auth import router as auth_router
 
 # Load configuration
@@ -40,6 +40,7 @@ app.add_middleware(
 app.include_router(routes.router, prefix="/api", tags=["api"])
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(websocket.router, prefix="/ws", tags=["websocket"])
+app.include_router(firewall.router, prefix="/api/firewall", tags=["firewall"])
 
 # Setup logging
 logging.basicConfig(

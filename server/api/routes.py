@@ -36,10 +36,32 @@ async def receive_packet(packet: Dict[str, Any]):
         
         if alert:
             logger.warning(f"Malicious traffic detected: {alert['description']}")
+            
+            # Blocca l'IP sorgente tramite API firewall
+            src_ip = alert.get('source_ip')
+            if src_ip and src_ip not in ['unknown', '0.0.0.0']:
+                try:
+                    logger.info(f"Blocking malicious IP: {src_ip}")
+                    import requests
+                    
+                    # Chiamata all'endpoint firewall interno
+                    firewall_url = "http://localhost:8000/api/firewall/block-ip"
+                    requests.post(
+                        firewall_url,
+                        json={
+                            "ip": src_ip,
+                            "reason": alert['description'],
+                            "duration": 3600  # Blocco di 1 ora
+                        },
+                        timeout=5
+                    )
+                except Exception as e:
+                    logger.error(f"Error blocking IP {src_ip}: {e}")
+            
             # Invio notifica a n8n tramite webhook
             import requests
             try:
-                n8n_url = "http://localhost:5678/webhook/send-alert"  # Modifica se necessario
+                n8n_url = "http://localhost:5678/webhook/send-alert"
                 requests.post(n8n_url, json=alert, timeout=5)
                 logger.info("Alert inviato a n8n")
             except Exception as e:
