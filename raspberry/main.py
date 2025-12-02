@@ -18,7 +18,8 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 from raspberry.wireguard.wireguard_manager import WireGuardManager
 from raspberry.sniffer.sniffer import NetworkSniffer
-from raspberry.honeypot.honeypot import start as start_honeypot
+# from raspberry.honeypot.honeypot import start as start_honeypot
+from raspberry.honeypot.proxy_honeypot import start as start_honeypot  # Usa proxy per forward a T-Pot
 from raspberry.firewall import get_firewall_manager
 from raspberry.api import router as firewall_router
 

@@ -16,10 +16,12 @@ sys.path.append(str(Path(__file__).parent.parent.parent))
 from shared.utils import format_timestamp
 
 # Configurazione
+# Nota: usa IP del server (10.8.0.1 se WireGuard attivo, altrimenti IP locale/Docker)
+# Per test locale: usa "localhost" o "host.docker.internal" se entrambi su stessa macchina
 HONEYPOT_SERVICES = {
-    "SSH": {"listen_port": 2222, "forward_host": "10.8.0.1", "forward_port": 2222},
-    "HTTP": {"listen_port": 8080, "forward_host": "10.8.0.1", "forward_port": 8081},
-    "FTP": {"listen_port": 2121, "forward_host": "10.8.0.1", "forward_port": 2121},
+    "SSH": {"listen_port": 2222, "forward_host": "localhost", "forward_port": 2222},
+    "HTTP": {"listen_port": 8080, "forward_host": "localhost", "forward_port": 8080},
+    "FTP": {"listen_port": 2121, "forward_host": "localhost", "forward_port": 21},
 }
 
 LOG_FILE = Path(__file__).parent.parent.parent / "data" / "honeypot_proxy_log.csv"
