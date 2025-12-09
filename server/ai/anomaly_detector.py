@@ -54,7 +54,7 @@ class AnomalyDetector:
         self.base_dir = Path(__file__).parent.parent.parent
         
         if model_path is None:
-            self.model_path = self.base_dir / 'data' / 'models' / 'random_forest_best_model.pkl'
+            self.model_path = self.base_dir / 'server' / 'ai' / 'random_forest_best_model.pkl'
         else:
             self.model_path = Path(model_path)
             
