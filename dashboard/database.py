@@ -485,17 +485,6 @@ class WardenDatabase:
             print(f"Error getting user sessions: {e}")
             return []
 
-
-# Singleton instance
-_db_instance = None
-
-def get_database() -> WardenDatabase:
-    """Get database singleton instance"""
-    global _db_instance
-    if _db_instance is None:
-        _db_instance = WardenDatabase()
-    return _db_instance
-
     
     def _get_connection(self):
         """Create database connection"""
