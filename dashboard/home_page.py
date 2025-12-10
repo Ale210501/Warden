@@ -8,7 +8,7 @@ import pandas as pd
 from datetime import datetime, timedelta
 import plotly.express as px
 import plotly.graph_objects as go
-from dashboard.data_loader import (
+from data_loader import (
     get_statistics,
     get_recent_alerts,
     get_devices,

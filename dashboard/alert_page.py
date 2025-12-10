@@ -6,7 +6,7 @@ Alert management page component for Warden dashboard
 import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
-from dashboard.data_loader import get_recent_alerts, get_statistics
+from data_loader import get_recent_alerts, get_statistics
 
 
 def get_alerts_full():

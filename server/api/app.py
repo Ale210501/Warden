@@ -11,9 +11,9 @@ import yaml
 from pathlib import Path
 import logging
 
-# Import server components
-from server.api import routes, websocket, firewall
-from server.api.auth import router as auth_router
+# Import API components using relative imports
+from . import routes, auth
+from .websocket import router as websocket_router
 
 # Load configuration
 config_path = Path(__file__).parent.parent / 'config' / 'server_settings.yaml'
@@ -38,9 +38,8 @@ app.add_middleware(
 
 # Include routers
 app.include_router(routes.router, prefix="/api", tags=["api"])
-app.include_router(auth_router, prefix="/auth", tags=["auth"])
-app.include_router(websocket.router, prefix="/ws", tags=["websocket"])
-app.include_router(firewall.router, prefix="/api/firewall", tags=["firewall"])
+app.include_router(auth.router, prefix="/auth", tags=["auth"])
+app.include_router(websocket_router, prefix="/ws", tags=["websocket"])
 
 # Setup logging
 logging.basicConfig(
