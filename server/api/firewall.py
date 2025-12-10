@@ -3,9 +3,16 @@
 API endpoint per gestire il blocco di IP malevoli sul Raspberry tramite iptables.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from sqlalchemy.orm import Session
 from typing import Dict, Any
 import logging
+import sys
+from pathlib import Path
+
+# Add parent to path
+sys.path.append(str(Path(__file__).parent.parent.parent))
+from server.database import BlockedIP, get_db
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -93,15 +100,17 @@ async def unblock_ip(request: Dict[str, Any]):
 
 
 @router.get("/blocked-ips")
-async def get_blocked_ips():
+async def get_blocked_ips(db: Session = Depends(get_db)):
     """
     Recupera lista degli IP bloccati
     """
     try:
-        # TODO: Recuperare lista dal Raspberry o da database
+        # Recupera lista da database
+        blocked = db.query(BlockedIP).filter(BlockedIP.is_active == True).all()
+        
         return {
             "status": "success",
-            "blocked_ips": []
+            "blocked_ips": [ip.to_dict() for ip in blocked]
         }
         
     except Exception as e:

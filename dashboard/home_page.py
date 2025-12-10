@@ -5,92 +5,24 @@ Home page component for Warden dashboard
 
 import streamlit as st
 import pandas as pd
-import json
-from pathlib import Path
 from datetime import datetime, timedelta
 import plotly.express as px
 import plotly.graph_objects as go
-import random
-
-
-def get_mock_alerts():
-    """Generate mock alerts for display"""
-    mock_alerts = [
-        {
-            'timestamp': (datetime.now() - timedelta(minutes=5)).strftime('%Y-%m-%d %H:%M:%S'),
-            'alert_type': 'Port Scan Detected',
-            'source_ip': '192.168.1.105',
-            'destination_ip': '192.168.1.1',
-            'severity': 'high',
-            'description': 'Multiple connection attempts detected from single source',
-            'confidence': 0.95,
-            'protocol': 'TCP'
-        },
-        {
-            'timestamp': (datetime.now() - timedelta(minutes=15)).strftime('%Y-%m-%d %H:%M:%S'),
-            'alert_type': 'Anomalous Traffic Pattern',
-            'source_ip': '192.168.1.87',
-            'destination_ip': '8.8.8.8',
-            'severity': 'medium',
-            'description': 'Unusual traffic volume detected',
-            'confidence': 0.78,
-            'protocol': 'UDP'
-        },
-        {
-            'timestamp': (datetime.now() - timedelta(minutes=32)).strftime('%Y-%m-%d %H:%M:%S'),
-            'alert_type': 'Suspicious Connection',
-            'source_ip': '192.168.1.54',
-            'destination_ip': '45.142.120.23',
-            'severity': 'high',
-            'description': 'Connection to known malicious IP detected',
-            'confidence': 0.89,
-            'protocol': 'TCP'
-        },
-        {
-            'timestamp': (datetime.now() - timedelta(hours=1)).strftime('%Y-%m-%d %H:%M:%S'),
-            'alert_type': 'Brute Force Attempt',
-            'source_ip': '10.0.0.45',
-            'destination_ip': '192.168.1.1',
-            'severity': 'high',
-            'description': 'Multiple failed authentication attempts',
-            'confidence': 0.92,
-            'protocol': 'SSH'
-        },
-        {
-            'timestamp': (datetime.now() - timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S'),
-            'alert_type': 'Data Exfiltration',
-            'source_ip': '192.168.1.78',
-            'destination_ip': '185.220.101.32',
-            'severity': 'critical',
-            'description': 'Large data transfer to external destination',
-            'confidence': 0.87,
-            'protocol': 'HTTPS'
-        }
-    ]
-    return mock_alerts
-
+from dashboard.data_loader import (
+    get_statistics,
+    get_recent_alerts,
+    get_devices,
+    get_protocol_distribution,
+    get_traffic_timeline
+)
 
 def load_data():
-    """Load data from logs"""
-    base_dir = Path(__file__).parent.parent
+    """Load data from database"""
+    stats = get_statistics()
+    alerts = get_recent_alerts(limit=50)
+    devices = get_devices(limit=100)
     
-    # Load traffic log
-    traffic_log_path = base_dir / 'data' / 'traffic_log.csv'
-    if traffic_log_path.exists():
-        traffic_df = pd.read_csv(traffic_log_path)
-    else:
-        traffic_df = pd.DataFrame()
-    
-    # Load alert log
-    alert_log_path = base_dir / 'data' / 'alert_log.json'
-    if alert_log_path.exists():
-        with open(alert_log_path, 'r') as f:
-            alerts = json.load(f)
-        alerts_df = pd.DataFrame(alerts)
-    else:
-        alerts_df = pd.DataFrame()
-    
-    return traffic_df, alerts_df
+    return stats, alerts, devices
 
 
 def render_header():
@@ -98,12 +30,17 @@ def render_header():
     st.markdown("<h1 style='color: #90caf9; margin-bottom: 10px;'>Network: Warden-MainNet (192.168.1.0/24)</h1>", unsafe_allow_html=True)
     st.markdown("---")
 
-
-def render_network_health():
+def render_network_health(stats):
     """Render network health indicator"""
-    # Calculate health score (mock calculation for now)
-    # Will be replaced with real metrics later
-    health_score = random.randint(65, 95)
+    # Calculate health score based on real metrics
+    total = stats['total_packets']
+    malicious = stats['malicious_packets']
+    
+    if total > 0:
+        malicious_percentage = (malicious / total) * 100
+        health_score = max(0, int(100 - malicious_percentage * 2))
+    else:
+        health_score = 100
     
     # Determine health status
     if health_score >= 80:
@@ -178,60 +115,48 @@ def render_network_health():
     
     st.markdown("---")
 
-
-def render_connected_devices():
+def render_connected_devices(devices):
     """Render connected devices/IPs statistics"""
-    # Mock data for connected devices
-    mock_devices = [
-        {'ip': '192.168.1.1', 'hostname': 'Router', 'packets': 15420, 'status': 'active'},
-        {'ip': '192.168.1.10', 'hostname': 'Server-01', 'packets': 8945, 'status': 'active'},
-        {'ip': '192.168.1.54', 'hostname': 'Workstation-A', 'packets': 5632, 'status': 'active'},
-        {'ip': '192.168.1.78', 'hostname': 'Workstation-B', 'packets': 4521, 'status': 'warning'},
-        {'ip': '192.168.1.87', 'hostname': 'IoT-Device', 'packets': 3215, 'status': 'active'},
-        {'ip': '192.168.1.105', 'hostname': 'Unknown', 'packets': 2890, 'status': 'suspicious'},
-        {'ip': '10.0.0.45', 'hostname': 'External', 'packets': 1234, 'status': 'suspicious'},
-    ]
-    
     st.markdown("<h3 style='color: #90caf9; margin-top: 20px;'>🌐 Connected Devices</h3>", unsafe_allow_html=True)
     
     col1, col2, col3, col4 = st.columns(4)
     
+    active_devices = [d for d in devices if d['status'] == 'active']
+    suspicious_devices = [d for d in devices if d['status'] == 'suspicious']
+    
     with col1:
-        st.metric("Total IPs", len(mock_devices), "Active")
+        st.metric("Total IPs", len(devices), "Active")
     with col2:
-        active_count = sum(1 for d in mock_devices if d['status'] == 'active')
-        st.metric("Active", active_count, "Normal")
+        st.metric("Active", len(active_devices), "Normal")
     with col3:
-        warning_count = sum(1 for d in mock_devices if d['status'] == 'warning')
-        st.metric("Warning", warning_count, "⚠️")
+        malicious_devices = [d for d in devices if d['malicious_count'] > 0]
+        st.metric("Malicious", len(malicious_devices), "⚠️")
     with col4:
-        suspicious_count = sum(1 for d in mock_devices if d['status'] == 'suspicious')
-        st.metric("Suspicious", suspicious_count, "🚨")
+        st.metric("Suspicious", len(suspicious_devices), "🚨")
     
     st.markdown("<div style='margin-top: 20px;'></div>", unsafe_allow_html=True)
     
     # Device table
-    df_devices = pd.DataFrame(mock_devices)
+    devices_data = []
+    for d in devices:
+        devices_data.append({
+            'ip': d['ip'],
+            'packets': d['packet_count'],
+            'malicious': d['malicious_count'],
+            'last_seen': d['last_seen'],
+            'status': d['status']
+        })
     
-    # Style the dataframe
-    def style_status(val):
-        if val == 'active':
-            return 'background-color: #1b5e20; color: white;'
-        elif val == 'warning':
-            return 'background-color: #e65100; color: white;'
-        elif val == 'suspicious':
-            return 'background-color: #b71c1c; color: white;'
-        return ''
-    
-    styled_df = df_devices.style.applymap(style_status, subset=['status'])
+    df_devices = pd.DataFrame(devices_data)
     
     st.dataframe(
         df_devices,
         use_container_width=True,
         column_config={
             'ip': st.column_config.TextColumn('IP Address', width='medium'),
-            'hostname': st.column_config.TextColumn('Hostname', width='medium'),
-            'packets': st.column_config.NumberColumn('Packets', width='small', format='%d'),
+            'packets': st.column_config.NumberColumn('Total Packets', width='small', format='%d'),
+            'malicious': st.column_config.NumberColumn('Malicious', width='small', format='%d'),
+            'last_seen': st.column_config.TextColumn('Last Seen', width='medium'),
             'status': st.column_config.TextColumn('Status', width='small')
         }
     )
@@ -247,70 +172,69 @@ def render_traffic_statistics():
     
     with col1:
         # Protocol distribution
-        protocols = {'TCP': 45.2, 'UDP': 28.5, 'ICMP': 12.3, 'HTTP': 8.7, 'HTTPS': 5.3}
+        protocols = get_protocol_distribution()
         
-        fig = px.pie(
-            values=list(protocols.values()),
-            names=list(protocols.keys()),
-            title="Protocol Distribution",
-            color_discrete_sequence=px.colors.sequential.Blues_r
-        )
-        fig.update_layout(
-            plot_bgcolor='rgba(0,0,0,0)',
-            paper_bgcolor='rgba(0,0,0,0)',
-            font_color='#e3f2fd',
-            title_font_color='#90caf9'
-        )
-        st.plotly_chart(fig, use_container_width=True)
+        if protocols:
+            fig = px.pie(
+                values=list(protocols.values()),
+                names=list(protocols.keys()),
+                title="Protocol Distribution",
+                color_discrete_sequence=px.colors.sequential.Blues_r
+            )
+            fig.update_layout(
+                plot_bgcolor='rgba(0,0,0,0)',
+                paper_bgcolor='rgba(0,0,0,0)',
+                font_color='#e3f2fd',
+                title_font_color='#90caf9'
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("No protocol data available")
     
     with col2:
         # Traffic over time (last 24 hours)
-        hours = [f"{i:02d}:00" for i in range(24)]
-        traffic_data = [random.randint(500, 2000) for _ in range(24)]
+        timeline_data = get_traffic_timeline(24)
         
-        fig = px.line(
-            x=hours,
-            y=traffic_data,
-            title="Traffic Volume (Last 24h)",
-            labels={'x': 'Time', 'y': 'Packets'},
-            color_discrete_sequence=['#64b5f6']
-        )
-        fig.update_layout(
-            plot_bgcolor='rgba(0,0,0,0)',
-            paper_bgcolor='rgba(0,0,0,0)',
-            font_color='#e3f2fd',
-            title_font_color='#90caf9',
-            xaxis=dict(gridcolor='#2e5a8a'),
-            yaxis=dict(gridcolor='#2e5a8a'),
-            showlegend=False
-        )
-        fig.update_traces(line=dict(width=3))
-        st.plotly_chart(fig, use_container_width=True)
-    
-    # Traffic metrics
-    col1, col2, col3, col4, col5 = st.columns(5)
-    
-    with col1:
-        st.metric("Total Packets", "124.5K", "+12%")
-    with col2:
-        st.metric("Data Transfer", "8.2 GB", "+5%")
-    with col3:
-        st.metric("Avg Packet Size", "1.2 KB", "-2%")
-    with col4:
-        st.metric("Peak Traffic", "2.1K pps", "18:30")
-    with col5:
-        st.metric("Bandwidth", "45 Mbps", "Normal")
+        if timeline_data:
+            hours = [t['hour'] for t in timeline_data]
+            traffic_counts = [t['total_packets'] for t in timeline_data]
+            
+            fig = px.line(
+                x=hours,
+                y=traffic_counts,
+                title="Traffic Volume (Last 24h)",
+                labels={'x': 'Time', 'y': 'Packets'},
+                color_discrete_sequence=['#64b5f6']
+            )
+            fig.update_layout(
+                plot_bgcolor='rgba(0,0,0,0)',
+                paper_bgcolor='rgba(0,0,0,0)',
+                font_color='#e3f2fd',
+                title_font_color='#90caf9',
+                xaxis=dict(gridcolor='#2e5a8a'),
+                yaxis=dict(gridcolor='#2e5a8a'),
+                showlegend=False
+            )
+            fig.update_traces(line=dict(width=3))
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info("No traffic timeline data available")
     
     st.markdown("---")
 
 
-def render_recent_alerts():
+def render_recent_alerts(alerts):
     """Render recent alerts (last 5)"""
     st.markdown("<h3 style='color: #90caf9; margin-top: 20px;'>🚨 Recent Alerts (Last 5)</h3>", unsafe_allow_html=True)
     
-    alerts = get_mock_alerts()
+    if not alerts:
+        st.info("No alerts available")
+        return
     
-    for alert in alerts:
+    # Display only last 5 alerts
+    recent_alerts = alerts[:5]
+    
+    for alert in recent_alerts:
         severity = alert['severity']
         
         # Severity colors and icons
@@ -331,14 +255,13 @@ def render_recent_alerts():
             <div style='background-color: #132f4c; padding: 15px; margin: 10px 0; border-radius: 8px; border-left: 4px solid {border_color};'>
                 <div style='display: flex; justify-content: space-between; align-items: center;'>
                     <div style='flex: 1;'>
-                        <h4 style='color: #64b5f6; margin: 0 0 8px 0;'>{icon} {alert['alert_type']}</h4>
-                        <p style='color: #b0c4de; margin: 5px 0;'><strong>Source:</strong> {alert['source_ip']} → <strong>Dest:</strong> {alert['destination_ip']}</p>
-                        <p style='color: #90caf9; margin: 5px 0; font-size: 14px;'>{alert['description']}</p>
+                        <h4 style='color: #64b5f6; margin: 0 0 8px 0;'>{icon} {alert.get('alert_type', 'Alert')}</h4>
+                        <p style='color: #b0c4de; margin: 5px 0;'><strong>Source:</strong> {alert['source_ip']}</p>
+                        <p style='color: #90caf9; margin: 5px 0; font-size: 14px;'>{alert.get('description', 'Suspicious activity detected')}</p>
                     </div>
                     <div style='text-align: right; padding-left: 20px;'>
                         <p style='color: #64b5f6; margin: 5px 0; font-size: 12px;'>{alert['timestamp']}</p>
-                        <p style='color: #90caf9; margin: 5px 0;'><strong>Confidence:</strong> {alert['confidence']:.0%}</p>
-                        <p style='color: {border_color}; margin: 5px 0; font-weight: bold;'>{alert['severity'].upper()}</p>
+                        <p style='color: {border_color}; margin: 5px 0; font-weight: bold;'>{severity.upper()}</p>
                     </div>
                 </div>
             </div>
@@ -350,18 +273,35 @@ def render_recent_alerts():
 def render_home():
     """Render the complete home page"""
     # Load data
-    traffic_df, alerts_df = load_data()
+    stats, alerts, devices = load_data()
     
     # Render all sections
     render_header()
     
+    # Statistics cards
+    st.markdown("<h3 style='color: #90caf9; margin-top: 20px;'>📊 Network Overview</h3>", unsafe_allow_html=True)
+    col1, col2, col3, col4, col5 = st.columns(5)
+    
+    with col1:
+        st.metric("Total Packets", f"{stats['total_packets']:,}")
+    with col2:
+        st.metric("Total Alerts", f"{stats['total_alerts']:,}")
+    with col3:
+        st.metric("Malicious Packets", f"{stats['malicious_packets']:,}", delta_color="inverse")
+    with col4:
+        st.metric("Active Devices", f"{stats['active_devices']:,}")
+    with col5:
+        st.metric("Blocked IPs", f"{stats['blocked_ips']:,}", delta_color="off")
+    
+    st.markdown("---")
+    
     # Network health and connected devices
-    render_network_health()
-    render_connected_devices()
+    render_network_health(stats)
+    render_connected_devices(devices)
     
     # Traffic statistics
     render_traffic_statistics()
     
     # Recent alerts
-    render_recent_alerts()
+    render_recent_alerts(alerts)
 

@@ -28,7 +28,7 @@ services:
       - "21:21"     # FTP
       - "42:42"     # TFTP
       - "135:135"   # MSRPC
-      - "445:445"   # SMB
+      # - "445:445"   # SMB (disabled - port already used by Windows)
       - "1433:1433" # MSSQL
       - "3306:3306" # MySQL
       - "5060:5060" # SIP
@@ -95,11 +95,12 @@ services:
     ports:
       - "5044:5044"
     volumes:
-      - logstash-config:/usr/share/logstash/pipeline
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
       - cowrie-logs:/logs/cowrie:ro
       - dionaea-logs:/logs/dionaea:ro
     environment:
       - "LS_JAVA_OPTS=-Xms256m -Xmx256m"
+      - "xpack.monitoring.enabled=false"
     depends_on:
       - elasticsearch
 
@@ -111,7 +112,6 @@ volumes:
   honeytrap-data:
   honeytrap-logs:
   elasticsearch-data:
-  logstash-config:
 
 networks:
   tpot-network:

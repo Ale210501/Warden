@@ -6,51 +6,34 @@ Alert management page component for Warden dashboard
 import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
-import random
+from dashboard.data_loader import get_recent_alerts, get_statistics
 
 
-def get_mock_alerts_full():
-    """Generate full list of mock alerts"""
-    alert_types = [
-        'Port Scan Detected',
-        'Anomalous Traffic Pattern',
-        'Suspicious Connection',
-        'Brute Force Attempt',
-        'Data Exfiltration',
-        'DDoS Attack',
-        'Malware Communication',
-        'Unauthorized Access',
-        'SQL Injection Attempt',
-        'XSS Attack Detected'
-    ]
+def get_alerts_full():
+    """Get all alerts from database"""
+    alerts = get_recent_alerts(limit=1000)
     
-    severities = ['critical', 'high', 'medium', 'low']
-    protocols = ['TCP', 'UDP', 'ICMP', 'HTTP', 'HTTPS', 'SSH', 'FTP', 'DNS']
-    statuses = ['Active', 'Investigating', 'Resolved', 'False Positive']
+    if not alerts:
+        return []
     
-    mock_alerts = []
+    # Convert to format expected by dashboard
+    formatted_alerts = []
+    for alert in alerts:
+        formatted_alerts.append({
+            'id': alert.get('id', 'N/A'),
+            'timestamp': alert['timestamp'],
+            'alert_type': alert.get('alert_type', 'Security Alert'),
+            'source_ip': alert['source_ip'],
+            'destination_ip': alert.get('destination_ip', 'N/A'),
+            'severity': alert['severity'],
+            'description': alert.get('description', 'Suspicious activity detected'),
+            'confidence': alert.get('confidence', 0.85),
+            'protocol': alert.get('protocol', 'Unknown'),
+            'status': alert.get('status', 'Active'),
+            'port': alert.get('port', 0)
+        })
     
-    # Generate 50 mock alerts
-    for i in range(50):
-        hours_ago = random.randint(0, 72)
-        severity = random.choice(severities)
-        
-        alert = {
-            'id': f'ALT-{1000 + i}',
-            'timestamp': (datetime.now() - timedelta(hours=hours_ago)).strftime('%Y-%m-%d %H:%M:%S'),
-            'alert_type': random.choice(alert_types),
-            'source_ip': f'192.168.{random.randint(1, 255)}.{random.randint(1, 255)}',
-            'destination_ip': f'{random.randint(1, 255)}.{random.randint(1, 255)}.{random.randint(1, 255)}.{random.randint(1, 255)}',
-            'severity': severity,
-            'description': f'Detected suspicious activity from source IP',
-            'confidence': random.uniform(0.65, 0.99),
-            'protocol': random.choice(protocols),
-            'status': random.choice(statuses),
-            'port': random.randint(1, 65535)
-        }
-        mock_alerts.append(alert)
-    
-    return mock_alerts
+    return formatted_alerts
 
 
 def render_alert_filters():
@@ -288,8 +271,8 @@ def render_alert_page():
     st.markdown("<p style='color: #b0c4de;'>Monitor and manage security alerts detected by Warden</p>", unsafe_allow_html=True)
     st.markdown("---")
     
-    # Get all mock alerts
-    all_alerts = get_mock_alerts_full()
+    # Get all alerts from database
+    all_alerts = get_alerts_full()
     
     # Render filters
     severity_filter, status_filter, protocol_filter, date_range, search_query = render_alert_filters()
@@ -299,6 +282,11 @@ def render_alert_page():
     if 'last_filter_key' not in st.session_state or st.session_state.last_filter_key != filter_key:
         st.session_state.alerts_to_show = 10
         st.session_state.last_filter_key = filter_key
+    
+    # Check if there are any alerts
+    if not all_alerts:
+        st.info("ℹ️ No alerts detected yet. The system will display alerts when suspicious activity is detected.")
+        return
     
     # Filter alerts
     filtered_df = filter_alerts(all_alerts, severity_filter, status_filter, protocol_filter, date_range, search_query)
