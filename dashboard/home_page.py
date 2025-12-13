@@ -20,11 +20,11 @@ from data_loader import (
 def get_mock_statistics():
     """Get mock statistics for demonstration"""
     return {
-        'total_packets': 1_245_890,
-        'total_alerts': 243,
-        'malicious_packets': 1_847,
-        'active_devices': 47,
-        'blocked_ips': 12
+        'total_packets': 1_245,
+        'total_alerts': 3,
+        'malicious_packets': 184,
+        'active_devices': 7,
+        'blocked_ips': 4
     }
 
 def get_mock_alerts():
