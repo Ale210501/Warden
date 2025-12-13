@@ -1,0 +1,25 @@
+{
+  "name": "Send Alert Email",
+  "nodes": [
+    {
+      "parameters": {
+        "fromEmail": "your_email@example.com",
+        "toEmail": "user_email@example.com",
+        "subject": "Warden Alert: Malicious Packet Detected",
+        "text": "A new malicious packet has been detected by Warden. Please check your dashboard for details.",
+        "smtp": {
+          "host": "smtp.example.com",
+          "port": 587,
+          "secure": false,
+          "user": "your_email@example.com",
+          "password": "your_password"
+        }
+      },
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [400, 300]
+    }
+  ],
+  "connections": {}
+}
