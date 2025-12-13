@@ -12,6 +12,7 @@ from login_page import render_login, check_authentication, logout
 from settings_page import render_settings
 from alert_page import render_alert_page
 from profile_page import render_profile_page
+from honeypot_page import render_honeypot
 
 # Page configuration
 st.set_page_config(
@@ -50,8 +51,7 @@ def main():
     elif page == "Alert":
         render_alert_page()
     elif page == "Honeynet":
-        st.title("🕸️ Honeynet")
-        st.info("Honeynet monitoring page - Coming soon")
+        render_honeypot()
     elif page == "Profile":
         render_profile_page()
     elif page == "Settings":
