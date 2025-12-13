@@ -20,11 +20,11 @@ from data_loader import (
 def get_mock_statistics():
     """Get mock statistics for demonstration"""
     return {
-        'total_packets': 1_245,
-        'total_alerts': 3,
-        'malicious_packets': 184,
-        'active_devices': 7,
-        'blocked_ips': 4
+        'total_packets': 1_245_890,
+        'total_alerts': 243,
+        'malicious_packets': 1_847,
+        'active_devices': 47,
+        'blocked_ips': 12
     }
 
 def get_mock_alerts():
@@ -150,14 +150,14 @@ def render_header():
     col1, col2 = st.columns([3, 1])
     
     with col1:
-        st.title("🛡️ Network Security Dashboard")
-        st.caption("Network: Warden-MainNet (192.168.1.0/24)")
+        st.markdown("<h1 style='color: #90caf9; margin-bottom: 5px;'>🛡️ Network Security Dashboard</h1>", unsafe_allow_html=True)
+        st.markdown("<p style='color: #64b5f6; margin-top: 0; font-size: 14px;'>Network: Warden-MainNet (192.168.1.0/24)</p>", unsafe_allow_html=True)
     
     with col2:
         current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        st.caption(f"Last updated: {current_time}")
+        st.markdown(f"<p style='color: #b0c4de; text-align: right; font-size: 12px;'>Last updated: {current_time}</p>", unsafe_allow_html=True)
     
-    st.divider()
+    st.markdown("---")
 
 def render_network_health(stats):
     """Render network health indicator"""
@@ -174,15 +174,18 @@ def render_network_health(stats):
     # Determine health status
     if health_score >= 80:
         status = "Ottimo"
-        status_icon = "✅"
+        status_color = "#4caf50"
+        icon = "✅"
     elif health_score >= 50:
         status = "Moderato"
-        status_icon = "⚠️"
+        status_color = "#ff9800"
+        icon = "⚠️"
     else:
         status = "Grave"
-        status_icon = "🚨"
+        status_color = "#f44336"
+        icon = "🚨"
     
-    st.subheader("🏥 Network Health Status")
+    st.markdown("<h3 style='color: #90caf9; margin-top: 20px; margin-bottom: 15px;'>🏥 Network Health Status</h3>", unsafe_allow_html=True)
     
     col1, col2 = st.columns([1, 2])
     
@@ -192,17 +195,24 @@ def render_network_health(stats):
             mode="gauge+number",
             value=health_score,
             domain={'x': [0, 1], 'y': [0, 1]},
-            title={'text': "Health Score"},
-            number={'suffix': "%"},
+            title={'text': "Health Score", 'font': {'color': '#90caf9', 'size': 14}},
+            number={'suffix': "%", 'font': {'size': 28, 'color': status_color}},
             gauge={
-                'axis': {'range': [0, 100]},
-                'bar': {'color': "#4caf50" if health_score >= 80 else "#ff9800" if health_score >= 50 else "#f44336"},
+                'axis': {'range': [0, 100], 'tickcolor': '#90caf9'},
+                'bar': {'color': status_color},
                 'bgcolor': '#132f4c',
+                'borderwidth': 2,
+                'bordercolor': '#2e5a8a',
                 'steps': [
                     {'range': [0, 50], 'color': '#1a1a1a'},
                     {'range': [50, 80], 'color': '#2a2a2a'},
                     {'range': [80, 100], 'color': '#3a3a3a'}
-                ]
+                ],
+                'threshold': {
+                    'line': {'color': '#64b5f6', 'width': 4},
+                    'thickness': 0.75,
+                    'value': 90
+                }
             }
         ))
         
@@ -211,31 +221,45 @@ def render_network_health(stats):
             margin=dict(l=20, r=20, t=20, b=20),
             plot_bgcolor='rgba(0,0,0,0)',
             paper_bgcolor='rgba(0,0,0,0)',
+            font={'color': '#e3f2fd', 'size': 11}
         )
         
         st.plotly_chart(fig, use_container_width=True)
     
     with col2:
-        st.write(f"### {status_icon} {status}")
-        
-        with st.container(border=True):
-            col_a, col_b = st.columns(2)
-            with col_a:
-                st.metric("Latency", "12ms", "✅")
-                st.metric("Uptime", "99.8%", "✅")
-            with col_b:
-                st.metric("Bandwidth", "34%", "↓ 5%")
-                st.metric("Security Level", status, "")
-            
-            st.divider()
-            
-            col_c, col_d = st.columns(2)
-            with col_c:
-                st.metric("Devices Monitored", "47", "↑ 2")
-            with col_d:
-                st.metric("Blocked IPs", "12", "↑ 1")
+        st.markdown(f"""
+            <div style='background-color: #132f4c; padding: 30px; border-radius: 10px; border: 2px solid {status_color}; height: 300px; display: flex; flex-direction: column; justify-content: space-around;'>
+                <div style='text-align: center;'>
+                    <h2 style='color: {status_color}; margin: 0; font-size: 28px;'>{icon} {status}</h2>
+                </div>
+                
+                <div style='background-color: #0a1929; padding: 15px; border-radius: 8px;'>
+                    <div style='display: flex; justify-content: space-between; align-items: center; margin: 12px 0;'>
+                        <span style='color: #90caf9;'>📊 Latency</span>
+                        <span style='color: #4caf50; font-weight: bold;'>12ms</span>
+                    </div>
+                    <div style='display: flex; justify-content: space-between; align-items: center; margin: 12px 0;'>
+                        <span style='color: #90caf9;'>📈 Bandwidth Usage</span>
+                        <span style='color: #64b5f6; font-weight: bold;'>34%</span>
+                    </div>
+                    <div style='display: flex; justify-content: space-between; align-items: center; margin: 12px 0;'>
+                        <span style='color: #90caf9;'>🔒 Security Level</span>
+                        <span style='color: {status_color}; font-weight: bold;'>{status}</span>
+                    </div>
+                    <div style='display: flex; justify-content: space-between; align-items: center; margin: 12px 0;'>
+                        <span style='color: #90caf9;'>⚡ Uptime</span>
+                        <span style='color: #4caf50; font-weight: bold;'>99.8%</span>
+                    </div>
+                </div>
+                
+                <div style='text-align: center; padding-top: 10px; border-top: 1px solid #2e5a8a;'>
+                    <p style='color: #b0c4de; margin: 8px 0; font-size: 12px;'>Devices Monitored: <span style='color: #64b5f6; font-weight: bold;'>47</span></p>
+                    <p style='color: #b0c4de; margin: 8px 0; font-size: 12px;'>Blocked IPs: <span style='color: #f44336; font-weight: bold;'>12</span></p>
+                </div>
+            </div>
+        """, unsafe_allow_html=True)
     
-    st.divider()
+    st.markdown("---")
 
 def render_connected_devices(devices):
     """Render connected devices/IPs statistics"""
@@ -446,19 +470,19 @@ def render_home():
     render_header()
     
     # Statistics cards
-    st.markdown("<h3 style='color: #90caf9; margin-top: 20px; margin-bottom: 15px;'>📊 Network Overview</h3>", unsafe_allow_html=True)
+    st.markdown("<h3 style='color: #90caf9; margin-top: 20px;'>📊 Network Overview</h3>", unsafe_allow_html=True)
     col1, col2, col3, col4, col5 = st.columns(5)
     
     with col1:
-        st.metric("Total Packets", f"{stats['total_packets']:,}", "↑ 15.3%")
+        st.metric("Total Packets", f"{stats['total_packets']:,}")
     with col2:
-        st.metric("Total Alerts", f"{stats['total_alerts']:,}", "↑ 8.2%")
+        st.metric("Total Alerts", f"{stats['total_alerts']:,}")
     with col3:
-        st.metric("Malicious Packets", f"{stats['malicious_packets']:,}", delta="⚠️ +234", delta_color="inverse")
+        st.metric("Malicious Packets", f"{stats['malicious_packets']:,}", delta_color="inverse")
     with col4:
-        st.metric("Active Devices", f"{stats['active_devices']:,}", "↓ 2")
+        st.metric("Active Devices", f"{stats['active_devices']:,}")
     with col5:
-        st.metric("Blocked IPs", f"{stats['blocked_ips']:,}", "↑ 1")
+        st.metric("Blocked IPs", f"{stats['blocked_ips']:,}", delta_color="off")
     
     st.markdown("---")
     
