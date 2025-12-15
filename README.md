@@ -702,6 +702,7 @@ Questo progetto è distribuito sotto la **MIT License**. Vedi [LICENSE](LICENSE)
 ## 👨‍💻 Autore
 
 **Alessandro** - [@Ale210501](https://github.com/Ale210501)
+**Narcis** - [@n.paviliuc](https://github.com/n.paviliuc)
 
 ---
 
@@ -719,7 +720,7 @@ Questo progetto è distribuito sotto la **MIT License**. Vedi [LICENSE](LICENSE)
 
 ## 📞 Supporto
 
-- 📧 Email: support@warden-security.local
+- 📧 Email: shield.warden01@gmail.com
 - 🐛 Issues: [GitHub Issues](https://github.com/Ale210501/Warden/issues)
 - 💬 Discussions: [GitHub Discussions](https://github.com/Ale210501/Warden/discussions)
 
