@@ -23,12 +23,27 @@ from raspberry.honeypot.proxy_honeypot import start as start_honeypot  # Usa pro
 from raspberry.firewall import get_firewall_manager
 from raspberry.api import router as firewall_router
 
+# Get config path early for logging setup
+_config_path = Path(__file__).parent / "config" / "raspberry_settings.yaml"
+try:
+    with open(_config_path, 'r') as f:
+        _config = yaml.safe_load(f)
+    _log_file = _config.get('logging', {}).get('file', 'logs/raspberry.log')
+except:
+    _log_file = 'logs/raspberry.log'
+
+# Ensure log directory exists
+_log_path = Path(_log_file)
+if not _log_path.is_absolute():
+    _log_path = Path(__file__).parent / _log_path
+_log_path.parent.mkdir(parents=True, exist_ok=True)
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     handlers=[
-        logging.FileHandler('/app/logs/raspberry.log'),
+        logging.FileHandler(str(_log_path)),
         logging.StreamHandler()
     ]
 )
