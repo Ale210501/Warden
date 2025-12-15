@@ -1,0 +1,88 @@
+{
+  "name": "Warden Alert Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "warden-alert",
+        "responseMode": "onReceived",
+        "responseData": "allEntries"
+      },
+      "id": "webhook-1",
+      "name": "Webhook Alert",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "warden-alert-webhook"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{$json.email || 'admin@warden.local'}}",
+        "subject": "🚨 WARDEN ALERT: {{$json.threat_type}} rilevato!",
+        "emailType": "html",
+        "html": "<!DOCTYPE html><html><head><style>body{font-family:Arial,sans-serif;background:#f5f5f5;padding:20px}.container{max-width:600px;margin:0 auto;background:white;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,0.1)}.header{background:linear-gradient(135deg,#e74c3c,#c0392b);color:white;padding:30px;text-align:center}.header h1{margin:0;font-size:24px}.alert-icon{font-size:48px;margin-bottom:10px}.content{padding:30px}.info-box{background:#fff3cd;border-left:4px solid #ffc107;padding:15px;margin:15px 0;border-radius:0 5px 5px 0}.danger-box{background:#f8d7da;border-left:4px solid #dc3545;padding:15px;margin:15px 0;border-radius:0 5px 5px 0}.info-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee}.info-row:last-child{border-bottom:none}.label{font-weight:bold;color:#666}.value{color:#333}.footer{background:#f8f9fa;padding:20px;text-align:center;color:#666;font-size:12px}.confidence{display:inline-block;padding:5px 15px;border-radius:20px;font-weight:bold}.confidence.high{background:#dc3545;color:white}.confidence.medium{background:#ffc107;color:#333}</style></head><body><div class='container'><div class='header'><div class='alert-icon'>🛡️</div><h1>WARDEN SECURITY ALERT</h1></div><div class='content'><div class='danger-box'><strong>⚠️ Minaccia Rilevata:</strong> {{$json.threat_type}}</div><h3>📋 Dettagli Pacchetto</h3><div class='info-row'><span class='label'>ID Pacchetto:</span><span class='value'>#{{$json.packet_id}}</span></div><div class='info-row'><span class='label'>Timestamp:</span><span class='value'>{{$json.timestamp}}</span></div><div class='info-row'><span class='label'>IP Sorgente:</span><span class='value'>{{$json.source_ip}}</span></div><div class='info-row'><span class='label'>Porta Sorgente:</span><span class='value'>{{$json.source_port}}</span></div><div class='info-row'><span class='label'>IP Destinazione:</span><span class='value'>{{$json.dest_ip}}</span></div><div class='info-row'><span class='label'>Porta Destinazione:</span><span class='value'>{{$json.dest_port}}</span></div><div class='info-row'><span class='label'>Protocollo:</span><span class='value'>{{$json.protocol}}</span></div><div class='info-row'><span class='label'>Confidenza AI:</span><span class='value'><span class='confidence high'>{{$json.confidence}}%</span></span></div><div class='info-box'><strong>📝 Descrizione:</strong><br>{{$json.description}}</div><p style='text-align:center;margin-top:30px'><a href='http://localhost:8501' style='background:#3498db;color:white;padding:12px 30px;text-decoration:none;border-radius:5px;font-weight:bold'>🔍 Apri Dashboard Warden</a></p></div><div class='footer'>Questo alert è stato generato automaticamente dal sistema Warden IDS<br>© 2025 Warden Security System</div></div></body></html>",
+        "options": {}
+      },
+      "id": "email-1",
+      "name": "Send Alert Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [500, 300],
+      "credentials": {
+        "smtp": {
+          "id": "1",
+          "name": "Gmail SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "status",
+              "value": "Alert email sent successfully"
+            }
+          ]
+        }
+      },
+      "id": "response-1",
+      "name": "Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [750, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Alert Email": {
+      "main": [
+        [
+          {
+            "node": "Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [],
+  "triggerCount": 0,
+  "createdAt": "2025-12-15T10:00:00.000Z",
+  "updatedAt": "2025-12-15T10:00:00.000Z"
+}

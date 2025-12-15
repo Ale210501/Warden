@@ -52,6 +52,6 @@ honeypot:
 # Logging
 logging:
   level: "INFO"
-  file: "/var/log/warden/raspberry.log"
+  file: "logs/raspberry.log"  # Percorso relativo (funziona su Windows e Linux)
   max_size_mb: 100
   backup_count: 5
