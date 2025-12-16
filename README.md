@@ -699,9 +699,10 @@ Questo progetto è distribuito sotto la **MIT License**. Vedi [LICENSE](LICENSE)
 
 ---
 
-## 👨‍💻 Autore
+## 👨‍💻 Autori
 
 **Alessandro** - [@Ale210501](https://github.com/Ale210501)
+
 **Narcis** - [@n.paviliuc](https://github.com/n.paviliuc)
 
 ---
